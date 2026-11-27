@@ -170,7 +170,7 @@ alongside the broker:
 
 ```bash
 export PSS_TOPIC=pss-sps-stream-check PSS_DATA_DIR=$WORK/data
-export PSS_VIEWER_ARGS="--filterbank /data/dm100.fil"
+export PSS_VIEWER_ARGS="--filterbank /data/dm100.fil --from-beginning"
 docker compose -f $SUPP/kafka/infra/docker-compose.yaml --profile viewer up -d --build
 ```
 

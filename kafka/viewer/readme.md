@@ -20,60 +20,68 @@ error is shown; they never stop the stream.
 The viewer reads with its own fresh consumer group each time it starts, so it
 never takes offsets away from the real consumer.
 
-## Run in Docker
+## Quick start (Docker)
 
-The viewer is a service in the broker's compose file, behind the `viewer`
-profile, so a plain `docker compose up -d` still starts only the broker. From
-the repo root:
+The viewer runs as a container next to the broker. You need the cheetah
+pipeline build and the generated test data from
+`kafka/docs/cheetah-to-broker-stream-test.md` (steps 2 and 3); `$WORK` below
+is the same folder as in that guide. Run everything from the repo root.
 
-```bash
-export PSS_TOPIC=pss-sps-stream-check                 # default pss-single-pulse-candidates
-export PSS_DATA_DIR=$WORK/data                        # host folder with the .fil file, mounted at /data
-export PSS_VIEWER_ARGS="--filterbank /data/dm100.fil" # any other options, e.g. --from-beginning
-docker compose -f kafka/infra/docker-compose.yaml --profile viewer up -d --build
-```
+1. Start the broker and the viewer:
 
-Then open http://localhost:8000. The image is built from `kafka/viewer/Dockerfile`
-(front end built with Node, served by the Python back end). Inside the compose
-network the viewer reads from the broker's internal listener, `kafka:29092`;
-`localhost:9092` is unchanged for everything on the host.
+   ```bash
+   export PSS_TOPIC=pss-sps-stream-check
+   export PSS_DATA_DIR=$WORK/data
+   export PSS_VIEWER_ARGS="--filterbank /data/dm100.fil --from-beginning"
+   docker compose -f kafka/infra/docker-compose.yaml --profile viewer up -d --build
+   ```
 
-Logs: `docker logs -f pss-candidate-viewer`. Take everything down, including
-the broker's volume, with:
+   `--from-beginning` matters here: the topic does not exist until cheetah
+   creates it, and without the flag the viewer skips the first few seconds of
+   candidates.
 
-```bash
-docker compose -f kafka/infra/docker-compose.yaml --profile viewer down -v
-```
+2. Open http://localhost:8000 in your browser. On WSL, Docker Desktop forwards
+   the port, so the Windows browser can use localhost. The page stays empty
+   until candidates arrive.
 
-## Install (to run on the host instead)
+3. Run cheetah into the broker:
 
-Python back end, in the `pss-kafka` conda env (which already has
-`pss_sdp_consumer` installed from `kafka/consumer`):
+   ```bash
+   docker run --rm --network container:pss-kafka \
+     -v $WORK:/work ska-pss-cheetah:dev bash -c \
+     "/work/build/cheetah/pipelines/search_pipeline/cheetah_pipeline \
+        --config /work/cheetah_sps_kafka.xml -p SinglePulse -s sigproc"
+   ```
 
-```bash
-conda activate pss-kafka
-pip install -e "kafka/viewer/server[dev]"
-```
+   Candidates appear over about 20 seconds; the viewer reads the 1.5 GB of
+   payloads more slowly than cheetah writes them.
 
-Front end (Node 22):
+4. Find the injected pulses: click the **S/N** heading, or set **Minimum S/N**
+   to about 100. The bright points at DM 100 are the pulses. Click one to open
+   it; at 16 channels per row the waterfall shows a clear curved sweep,
+   earliest at the top (1200 MHz).
 
-```bash
-cd kafka/viewer/web
-npm install
-npm run build
-```
+5. When you are done, take everything down, including the broker's volume:
 
-`web/.npmrc` sets `legacy-peer-deps`, because npm 10 crashes resolving
-Vitest 4's optional peer packages. Installing from the lock file works either
-way; the setting matters when dependencies change.
+   ```bash
+   docker compose -f kafka/infra/docker-compose.yaml --profile viewer down -v
+   ```
 
-## Run
+Logs: `docker logs -f pss-candidate-viewer`. After changing viewer code, the
+`--build` in step 1 rebuilds the image (`kafka/viewer/Dockerfile`: front end
+built with Node, served by the Python back end).
 
-```bash
-pss-candidate-viewer --topic pss-sps-stream-check --filterbank path/to/input.fil
-```
+Inside the compose network the viewer reads from the broker's internal
+listener, `kafka:29092`; `localhost:9092` is unchanged for everything on the
+host. A plain `docker compose up -d`, without `--profile viewer`, still starts
+only the broker.
 
-Then open http://localhost:8000.
+## Options
+
+In Docker, compose sets `--bootstrap-servers`, `--topic` (from `PSS_TOPIC`),
+`--host` and `--static-dir`; put anything else in `PSS_VIEWER_ARGS`. Paths
+given to the viewer are inside the container, so the `.fil` file is under
+`/data` (the folder `PSS_DATA_DIR` points at).
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -87,21 +95,24 @@ Then open http://localhost:8000.
 | `--static-dir` | `kafka/viewer/web/dist` | built front end |
 | `--log-level` | `info` | `critical`, `error`, `warning`, `info` or `debug` |
 
-## Using it with the cheetah stream test
+## Running on the host instead
 
-Follow `kafka/docs/cheetah-to-broker-stream-test.md` up to step 3, then:
+Useful when working on the viewer itself. Start just the broker
+(`docker compose -f kafka/infra/docker-compose.yaml up -d`), then install the
+Python back end into the `pss-kafka` conda env (which already has
+`pss_sdp_consumer` installed from `kafka/consumer`) and build the front end
+with Node 22:
 
-1. Start the viewer against the test topic and data:
-   ```bash
-   pss-candidate-viewer --topic pss-sps-stream-check --filterbank $WORK/data/dm100.fil
-   ```
-2. Open http://localhost:8000.
-3. Run step 4 of the guide (the pipeline). Candidates appear over about 20
-   seconds; the viewer reads the 1.5 GB of payloads more slowly than cheetah
-   writes them.
-4. The bright points at DM 100 are the injected pulses. Click one, then look
-   at the waterfall: at 16 channels per row there is a clear curved sweep,
-   earliest at the top (1200 MHz).
+```bash
+conda activate pss-kafka
+pip install -e "kafka/viewer/server[dev]"
+(cd kafka/viewer/web && npm install && npm run build)
+pss-candidate-viewer --topic pss-sps-stream-check --filterbank $WORK/data/dm100.fil --from-beginning
+```
+
+Then follow steps 2 to 5 above. `web/.npmrc` sets `legacy-peer-deps`, because
+npm 10 crashes resolving Vitest 4's optional peer packages. Installing from
+the lock file works either way; the setting matters when dependencies change.
 
 ## About the waterfall
 
