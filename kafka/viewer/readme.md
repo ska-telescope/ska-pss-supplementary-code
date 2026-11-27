@@ -6,7 +6,8 @@ streams, not an SDP component.
 
 - **Live tab:** counts, a DM against time plot (colour and size by S/N) and a
   table of the latest 200 candidates. Click a point or a row to open it.
-- **Candidate tab:** every envelope and SPCCL field, and a waterfall of the
+- **Candidate tab:** the candidate's envelope and SPCCL fields, its Kafka key,
+  partition and offset, and a waterfall of the
   candidate's payload (frequency against time).
 
 Every message is checked with `pss_sdp_consumer.contract`, the same code as
@@ -53,7 +54,7 @@ Then open http://localhost:8000.
 | `--from-beginning` | off | replay what is already on the topic. Also use it if the topic may not exist yet when the viewer starts; otherwise the first few seconds of candidates are skipped |
 | `--filterbank` | none | the `.fil` file the pipeline read. Without it there are no waterfalls |
 | `--host`, `--port` | `127.0.0.1`, `8000` | where to serve the page |
-| `--history` | `20000` | candidates kept for the plot, table and newly opened tabs |
+| `--history` | `20000` | candidates the server keeps for newly opened tabs (the page itself shows at most 20000) |
 | `--payload-cache-mb` | `2048` | memory for payloads (waterfalls). 2 GB holds about 4500 cheetah payloads, a whole test run. Once full, the oldest candidates lose their waterfall |
 | `--static-dir` | `kafka/viewer/web/dist` | built front end |
 | `--log-level` | `info` | `critical`, `error`, `warning`, `info` or `debug` |

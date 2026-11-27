@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 
 class CandidateStore:
-    def __init__(self, history: int = 20_000, payload_cache_bytes: int = 256 * 1024 * 1024,
+    def __init__(self, history: int = 20_000, payload_cache_bytes: int = 2048 * 1024 * 1024,
                  clock: Callable[[], float] = time.monotonic):
         self._lock = threading.Lock()
         self._records: deque[dict[str, Any]] = deque(maxlen=history)

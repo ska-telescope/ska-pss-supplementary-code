@@ -47,6 +47,14 @@ class KafkaSource:
         self._store.set_broker_error(str(err))
 
     def _run(self) -> None:
+        try:
+            self._consume()
+        except Exception as e:
+            # the thread is about to end; say so on the page rather than look idle
+            log.exception("candidate source stopped")
+            self._store.set_broker_error(f"viewer source stopped: {e}")
+
+    def _consume(self) -> None:
         consumer = Consumer(self._conf)
         consumer.subscribe([self._topic])
         try:

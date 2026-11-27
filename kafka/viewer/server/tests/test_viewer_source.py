@@ -81,3 +81,14 @@ def test_other_message_error_sets_broker_error():
     counters = store.counters()
     assert counters["broker_error"] == f"error {KafkaError._TRANSPORT}"
     assert counters["received"] == 0
+
+
+def test_source_failure_is_reported(monkeypatch):
+    # a fatal error outside per-message handling must show on the page, not vanish
+    def broken_consumer(conf):
+        raise RuntimeError("no such broker config")
+
+    monkeypatch.setattr(source_mod, "Consumer", broken_consumer)
+    store = CandidateStore()
+    KafkaSource(store, "localhost:9092", "t")._run()
+    assert store.counters()["broker_error"] == "viewer source stopped: no such broker config"
