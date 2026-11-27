@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pss-candidate-viewer"
+version = "0.1.0"
+description = "Live web view of PSS single pulse candidates on a Kafka topic"
+requires-python = ">=3.10"
+dependencies = [
+    "pss-sdp-consumer",
+    "confluent-kafka>=2.3,<3",
+    "msgpack>=1.0,<2",
+    "fastapi>=0.110,<1",
+    "uvicorn>=0.29,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27,<1"]
+
+[project.scripts]
+pss-candidate-viewer = "pss_candidate_viewer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["pss_candidate_viewer*"]
