@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HISTORY_LIMIT, TABLE_LIMIT, filterBySnr, initialState, plotPoints, streamReducer, tableView } from './streamState.js'
+import { HISTORY_LIMIT, SNR_SCALE_MIN, TABLE_LIMIT, filterBySnr, initialState, plotPoints, streamReducer, tableView } from './streamState.js'
 
 const c = (seq, extra = {}) => ({ seq, message_id: `m${seq}`, mjd: 61371.6, dm: 100, snr: 10, ...extra })
 const counters = { received: 1 }
@@ -116,6 +116,13 @@ describe('tableView', () => {
 })
 
 describe('plotPoints', () => {
+  it('adds log10 S/N for the colour scale, floored at the scale minimum', () => {
+    const pts = plotPoints([c(1, { snr: 100 }), c(2, { snr: 2 }), c(3, { snr: null })])
+    expect(pts[0][4]).toBeCloseTo(2, 6)
+    expect(pts[1][4]).toBeCloseTo(Math.log10(SNR_SCALE_MIN), 6)
+    expect(pts[2][4]).toBeCloseTo(Math.log10(SNR_SCALE_MIN), 6)
+  })
+
   it('gives seconds since the earliest candidate, dm, snr, id and skips incomplete ones', () => {
     const pts = plotPoints([
       c(1, { mjd: 61371.6 + 1 / 86400 }),
@@ -124,7 +131,7 @@ describe('plotPoints', () => {
     ])
     expect(pts.length).toBe(2)
     expect(pts[0][0]).toBeCloseTo(1, 3)
-    expect(pts[1]).toEqual([0, 100, 10, 'm2'])
+    expect(pts[1].slice(0, 4)).toEqual([0, 100, 10, 'm2'])
   })
 
   it('skips candidates whose dm is not a number, so no string reaches the tooltip', () => {

@@ -94,12 +94,21 @@ export function tableView(candidates, { sortKey = 'seq', sortDir = 'desc', page 
   }
 }
 
-// [seconds since the earliest candidate, dm, snr, message_id] for each plottable candidate.
-// Only real numbers get through: the plot's tooltip is HTML, so a string here would be markup.
+// The plot colours by log S/N over a fixed range: candidate S/N runs from the detection
+// threshold to hundreds, and a linear scale can only show one end of that.
+export const SNR_SCALE_MIN = 6
+export const SNR_SCALE_MAX = 300
+
+// [seconds since the earliest candidate, dm, snr, message_id, log10 snr for the colour scale]
+// for each plottable candidate. Only real numbers get through: the plot's tooltip is HTML,
+// so a string here would be markup.
 export function plotPoints(candidates) {
   const usable = candidates.filter(c => isNumber(c.mjd) && isNumber(c.dm))
   if (usable.length === 0) return []
   let t0 = usable[0].mjd
   for (const c of usable) if (c.mjd < t0) t0 = c.mjd
-  return usable.map(c => [(c.mjd - t0) * 86400, c.dm, isNumber(c.snr) ? c.snr : 0, c.message_id])
+  return usable.map(c => {
+    const snr = isNumber(c.snr) ? c.snr : 0
+    return [(c.mjd - t0) * 86400, c.dm, snr, c.message_id, Math.log10(Math.max(snr, SNR_SCALE_MIN))]
+  })
 }

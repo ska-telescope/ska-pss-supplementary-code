@@ -1,12 +1,9 @@
 import * as echarts from 'echarts'
 import { useEffect, useMemo, useRef } from 'react'
-import { plotPoints } from './lib/streamState.js'
+import { SNR_SCALE_MAX, SNR_SCALE_MIN, plotPoints } from './lib/streamState.js'
 
 // viridis without its darkest stop, so faint candidates still show on a dark background
 const VIRIDIS = ['#3b528b', '#21918c', '#5ec962', '#fde725']
-// a fixed S/N range: one very bright event must not push every other point to the bottom colour
-const SNR_MIN = 6
-const SNR_MAX = 30
 
 export default function DmTimePlot({ candidates, onSelect }) {
   const el = useRef(null)
@@ -46,8 +43,12 @@ export default function DmTimePlot({ candidates, onSelect }) {
         formatter: p => `DM ${p.value[1]}<br>S/N ${p.value[2].toFixed(1)}<br>t ${p.value[0].toFixed(3)} s`,
       },
       visualMap: {
-        type: 'continuous', dimension: 2, min: SNR_MIN, max: SNR_MAX, right: 0, top: 'middle',
-        text: ['S/N', ''], inRange: { color: VIRIDIS, symbolSize: [4, 14] },
+        // colour and size follow log S/N (value[4]); the labels show plain S/N
+        type: 'continuous', dimension: 4,
+        min: Math.log10(SNR_SCALE_MIN), max: Math.log10(SNR_SCALE_MAX),
+        formatter: v => (10 ** v).toFixed(0),
+        right: 0, top: 'middle', text: ['S/N', ''],
+        inRange: { color: VIRIDIS, symbolSize: [4, 14] },
       },
       series: [{ type: 'scatter', data: points }],
     })
