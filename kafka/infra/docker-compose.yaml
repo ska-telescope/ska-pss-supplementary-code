@@ -9,9 +9,11 @@ services:
       KAFKA_NODE_ID: "0"
       KAFKA_PROCESS_ROLES: "controller,broker"
       KAFKA_CONTROLLER_QUORUM_VOTERS: "0@kafka:9093"
-      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
-      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://localhost:9092"
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
+      # PLAINTEXT (localhost:9092) is for the host; INTERNAL (kafka:29092) is for other
+      # containers on this compose network, such as the candidate viewer
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093,INTERNAL://:29092"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://localhost:9092,INTERNAL://kafka:29092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT"
       KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
       KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
@@ -29,3 +31,23 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  # Candidate viewer (kafka/viewer). Only starts with: docker compose --profile viewer up -d
+  #   PSS_TOPIC        topic to read (default pss-single-pulse-candidates)
+  #   PSS_DATA_DIR     host folder mounted read-only at /data, for the waterfall's .fil file
+  #   PSS_VIEWER_ARGS  extra viewer options, e.g. "--filterbank /data/dm100.fil --from-beginning"
+  viewer:
+    profiles: ["viewer"]
+    build:
+      context: ..
+      dockerfile: viewer/Dockerfile
+    image: pss-candidate-viewer:local
+    container_name: pss-candidate-viewer
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ${PSS_DATA_DIR:-./}:/data:ro
+    command: --bootstrap-servers kafka:29092 --topic ${PSS_TOPIC:-pss-single-pulse-candidates} ${PSS_VIEWER_ARGS:-}

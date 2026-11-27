@@ -1,0 +1,11 @@
+# only what viewer/Dockerfile copies; keeps local builds and node_modules out of the context
+**
+!consumer/pyproject.toml
+!consumer/pss_sdp_consumer/**
+!viewer/server/pyproject.toml
+!viewer/server/pss_candidate_viewer/**
+!viewer/web/**
+viewer/web/node_modules
+viewer/web/dist
+**/__pycache__
+**/*.egg-info

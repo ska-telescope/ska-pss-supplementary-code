@@ -20,7 +20,32 @@ error is shown; they never stop the stream.
 The viewer reads with its own fresh consumer group each time it starts, so it
 never takes offsets away from the real consumer.
 
-## Install
+## Run in Docker
+
+The viewer is a service in the broker's compose file, behind the `viewer`
+profile, so a plain `docker compose up -d` still starts only the broker. From
+the repo root:
+
+```bash
+export PSS_TOPIC=pss-sps-stream-check                 # default pss-single-pulse-candidates
+export PSS_DATA_DIR=$WORK/data                        # host folder with the .fil file, mounted at /data
+export PSS_VIEWER_ARGS="--filterbank /data/dm100.fil" # any other options, e.g. --from-beginning
+docker compose -f kafka/infra/docker-compose.yaml --profile viewer up -d --build
+```
+
+Then open http://localhost:8000. The image is built from `kafka/viewer/Dockerfile`
+(front end built with Node, served by the Python back end). Inside the compose
+network the viewer reads from the broker's internal listener, `kafka:29092`;
+`localhost:9092` is unchanged for everything on the host.
+
+Logs: `docker logs -f pss-candidate-viewer`. Take everything down, including
+the broker's volume, with:
+
+```bash
+docker compose -f kafka/infra/docker-compose.yaml --profile viewer down -v
+```
+
+## Install (to run on the host instead)
 
 Python back end, in the `pss-kafka` conda env (which already has
 `pss_sdp_consumer` installed from `kafka/consumer`):

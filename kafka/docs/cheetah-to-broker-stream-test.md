@@ -165,10 +165,13 @@ On 2026-11-27 the top candidate was DM 100, width 4 ms, S/N 261.
 ## Watching candidates live (optional)
 
 The candidate viewer (`kafka/viewer/`, see its readme) shows candidates as they
-arrive, with a waterfall per candidate. Start it before step 4:
+arrive, with a waterfall per candidate. Start it before step 4, in Docker
+alongside the broker:
 
 ```bash
-pss-candidate-viewer --topic pss-sps-stream-check --filterbank $WORK/data/dm100.fil
+export PSS_TOPIC=pss-sps-stream-check PSS_DATA_DIR=$WORK/data
+export PSS_VIEWER_ARGS="--filterbank /data/dm100.fil"
+docker compose -f $SUPP/kafka/infra/docker-compose.yaml --profile viewer up -d --build
 ```
 
 Open http://localhost:8000, then run step 4.
@@ -214,6 +217,6 @@ broker container is called `pss-kafka` (`docker ps`).
 ## Tidy up
 
 ```bash
-docker compose -f $SUPP/kafka/infra/docker-compose.yaml down
+docker compose -f $SUPP/kafka/infra/docker-compose.yaml --profile viewer down -v   # -v removes the broker volume too
 rm -rf $WORK      # if you do not want to keep the build
 ```
