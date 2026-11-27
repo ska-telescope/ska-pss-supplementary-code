@@ -11,6 +11,9 @@ describe('sampleCount', () => {
   it('rejects a partial spectrum', () => {
     expect(() => sampleCount(13, h8)).toThrow(/whole number/)
   })
+  it('rejects an empty payload', () => {
+    expect(() => sampleCount(0, h8)).toThrow('payload is empty')
+  })
 })
 
 describe('readSamples', () => {

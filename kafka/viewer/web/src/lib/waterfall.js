@@ -1,6 +1,8 @@
 // Turn a candidate payload into a frequency (rows) by time (columns) image.
 
 export function sampleCount(payloadBytes, header) {
+  // the contract allows a zero length payload, but there is nothing to draw
+  if (payloadBytes === 0) throw new Error('payload is empty')
   const bytesPerSpectrum = (header.nchans * header.nbits) / 8
   if (!Number.isInteger(bytesPerSpectrum) || bytesPerSpectrum <= 0) {
     throw new Error(`cannot use ${header.nchans} channels of ${header.nbits} bits`)

@@ -16,6 +16,7 @@ export default function Waterfall({ candidate }) {
   const [payloadError, setPayloadError] = useState(null)
   // single pixels are mostly noise; averaging channels makes the sweep visible
   const [chanPerRow, setChanPerRow] = useState(16)
+  const [drawError, setDrawError] = useState(null)
   const canvas = useRef(null)
 
   useEffect(() => {
@@ -51,14 +52,20 @@ export default function Waterfall({ candidate }) {
   }, [header, payload, chanPerRow])
 
   useEffect(() => {
+    setDrawError(null)
     if (!image || image.error) return
-    const c = canvas.current
-    c.width = image.grid.cols
-    c.height = image.grid.rows
-    c.getContext('2d').putImageData(new ImageData(image.rgba, image.grid.cols, image.grid.rows), 0, 0)
+    // an exception thrown here would unmount the whole app, so show it instead
+    try {
+      const c = canvas.current
+      c.width = image.grid.cols
+      c.height = image.grid.rows
+      c.getContext('2d').putImageData(new ImageData(image.rgba, image.grid.cols, image.grid.rows), 0, 0)
+    } catch (e) {
+      setDrawError(`cannot draw the waterfall: ${e.message}`)
+    }
   }, [image])
 
-  const error = headerError || payloadError || image?.error
+  const error = headerError || payloadError || image?.error || drawError
   if (error) return <p className="warn">{error}</p>
   if (!image) return <p>Loading waterfall…</p>
 
