@@ -34,8 +34,10 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--history", type=int, default=20_000,
                    help="number of recent candidates held for new browser tabs")
-    p.add_argument("--payload-cache-mb", type=int, default=256,
-                   help="memory for recent payloads; older candidates have no waterfall")
+    # 2 GB holds about 4500 cheetah payloads (about 457 KB each), a whole test run
+    p.add_argument("--payload-cache-mb", type=int, default=2048,
+                   help="memory for recent payloads; once full, the oldest candidates "
+                        "lose their waterfall")
     p.add_argument("--static-dir", type=Path, default=DEFAULT_STATIC_DIR,
                    help="built front end (npm run build in kafka/viewer/web)")
     # checked here, so a level uvicorn would reject fails before the source starts
