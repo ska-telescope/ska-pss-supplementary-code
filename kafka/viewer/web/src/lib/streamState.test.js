@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HISTORY_LIMIT, initialState, latestRows, plotPoints, streamReducer } from './streamState.js'
+import { HISTORY_LIMIT, TABLE_LIMIT, initialState, latestRows, plotPoints, streamReducer } from './streamState.js'
 
 const c = (seq, extra = {}) => ({ seq, message_id: `m${seq}`, mjd: 61371.6, dm: 100, snr: 10, ...extra })
 const counters = { received: 1 }
@@ -62,6 +62,13 @@ describe('streamReducer', () => {
 describe('latestRows', () => {
   it('returns the newest first, limited', () => {
     expect(latestRows([c(1), c(2), c(3)], 2).map(x => x.seq)).toEqual([3, 2])
+  })
+
+  it('defaults to TABLE_LIMIT rows', () => {
+    const rows = latestRows(Array.from({ length: 250 }, (_, i) => c(i + 1)))
+    expect(rows.length).toBe(TABLE_LIMIT)
+    expect(rows[0].seq).toBe(250)
+    expect(rows[TABLE_LIMIT - 1].seq).toBe(51)
   })
 })
 

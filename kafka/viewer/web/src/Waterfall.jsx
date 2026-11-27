@@ -39,17 +39,22 @@ export default function Waterfall({ candidate }) {
       .then(setPayload, e => setPayloadError(e.message))
   }, [candidate.message_id, candidate.payload_mode])
 
+  // the averaging actually used: the largest offered choice not above chanPerRow, so the
+  // selected option always matches the image even when the file has fewer than 16 channels
+  const choices = header ? AVERAGING.filter(n => n <= header.nchans) : []
+  const effective = choices.filter(n => n <= chanPerRow).pop() ?? 1
+
   const image = useMemo(() => {
     if (!header || !payload) return null
     try {
       const nsamples = sampleCount(payload.byteLength, header)
       const samples = readSamples(payload, header)
-      const grid = waterfallGrid(samples, header.nchans, nsamples, Math.min(chanPerRow, header.nchans))
+      const grid = waterfallGrid(samples, header.nchans, nsamples, effective)
       return { grid, rgba: toRgba(grid), nsamples }
     } catch (e) {
       return { error: e.message }
     }
-  }, [header, payload, chanPerRow])
+  }, [header, payload, effective])
 
   useEffect(() => {
     setDrawError(null)
@@ -70,15 +75,16 @@ export default function Waterfall({ candidate }) {
   if (!image) return <p>Loading waterfall…</p>
 
   const top = header.fch1
-  const bottom = header.fch1 + header.foff * (header.nchans - 1)
+  // leftover channels that do not fill a whole row are not drawn
+  const bottom = header.fch1 + header.foff * (image.grid.rows * effective - 1)
   const durationMs = image.nsamples * header.tsamp * 1000
 
   return (
     <div className="waterfall">
       <label>
         Channels per row{' '}
-        <select value={chanPerRow} onChange={e => setChanPerRow(Number(e.target.value))}>
-          {AVERAGING.filter(n => n <= header.nchans).map(n => <option key={n} value={n}>{n}</option>)}
+        <select value={effective} onChange={e => setChanPerRow(Number(e.target.value))}>
+          {choices.map(n => <option key={n} value={n}>{n}</option>)}
         </select>
       </label>
       <div className="waterfall-body">
