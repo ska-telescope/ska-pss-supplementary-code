@@ -18,14 +18,22 @@ function cap(list) {
 
 export function streamReducer(state, action) {
   switch (action.type) {
-    case 'snapshot':
+    case 'snapshot': {
+      const newest = action.candidates.length
+        ? action.candidates[action.candidates.length - 1].seq
+        : null
+      // a newest seq below the clear marker means the server restarted and its seq began again at 1,
+      // so the marker no longer applies
+      const clearedAtSeq = newest != null && newest < state.clearedAtSeq ? 0 : state.clearedAtSeq
       return {
         ...state,
         // after a Clear, a reconnect's snapshot must not bring back what was cleared
-        candidates: cap(action.candidates.filter(c => c.seq > state.clearedAtSeq)),
+        candidates: cap(action.candidates.filter(c => c.seq > clearedAtSeq)),
         counters: action.counters,
+        clearedAtSeq,
         connection: 'connected',
       }
+    }
     case 'batch':
       if (action.candidates.length === 0 && !action.dropped) {
         // keep the same array so the plot does not redraw for a counters-only update

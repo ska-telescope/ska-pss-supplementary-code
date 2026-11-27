@@ -44,6 +44,15 @@ describe('streamReducer', () => {
     expect(s.candidates.map(x => x.seq)).toEqual([3])
   })
 
+  it('after a clear, a snapshot from a restarted server shows all its candidates', () => {
+    let s = streamReducer(initialState, { type: 'snapshot', candidates: [c(4999), c(5000)], counters })
+    s = streamReducer(s, { type: 'clear' })
+    expect(s.clearedAtSeq).toBe(5000)
+    s = streamReducer(s, { type: 'snapshot', candidates: [c(1), c(2), c(3)], counters })
+    expect(s.candidates.map(x => x.seq)).toEqual([1, 2, 3])
+    expect(s.clearedAtSeq).toBe(0)
+  })
+
   it('records connection changes', () => {
     expect(streamReducer(initialState, { type: 'connection', status: 'reconnecting' }).connection)
       .toBe('reconnecting')
