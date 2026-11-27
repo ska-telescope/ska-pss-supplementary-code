@@ -1,4 +1,6 @@
 # kafka/viewer/server/tests/test_viewer_records.py
+import json
+
 import pytest
 
 from pss_candidate_viewer.records import process_message
@@ -56,3 +58,19 @@ def test_claim_check_message_has_no_payload(make_value):
     r = s.snapshot()[0][0]
     assert r["payload_mode"] == "claim_check"
     assert s.payload(r["message_id"]) is None
+
+
+def test_bytes_spccl_value_becomes_string(make_value):
+    s = CandidateStore()
+    process_message(s, b"k", make_value(spccl={"node_id": b"pss-node-01"}), 0, 0)
+    r = s.snapshot()[0][0]
+    assert r["node_id"] == "pss-node-01"
+    json.dumps(r, allow_nan=False)
+
+
+def test_non_finite_spccl_float_becomes_none(make_value):
+    s = CandidateStore()
+    process_message(s, b"k", make_value(spccl={"dm": float("nan")}), 0, 0)
+    r = s.snapshot()[0][0]
+    assert r["dm"] is None
+    json.dumps(r, allow_nan=False)
