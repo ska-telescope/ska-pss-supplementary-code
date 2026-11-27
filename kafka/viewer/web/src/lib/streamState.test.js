@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HISTORY_LIMIT, TABLE_LIMIT, initialState, latestRows, plotPoints, streamReducer } from './streamState.js'
+import { HISTORY_LIMIT, TABLE_LIMIT, filterBySnr, initialState, plotPoints, streamReducer, tableView } from './streamState.js'
 
 const c = (seq, extra = {}) => ({ seq, message_id: `m${seq}`, mjd: 61371.6, dm: 100, snr: 10, ...extra })
 const counters = { received: 1 }
@@ -59,16 +59,59 @@ describe('streamReducer', () => {
   })
 })
 
-describe('latestRows', () => {
-  it('returns the newest first, limited', () => {
-    expect(latestRows([c(1), c(2), c(3)], 2).map(x => x.seq)).toEqual([3, 2])
+describe('filterBySnr', () => {
+  it('keeps everything with no minimum', () => {
+    const all = [c(1, { snr: 2 }), c(2, { snr: null })]
+    expect(filterBySnr(all, 0)).toBe(all)
+  })
+  it('keeps only numeric S/N at or above the minimum', () => {
+    const all = [c(1, { snr: 8 }), c(2, { snr: 20 }), c(3, { snr: null }), c(4, { snr: '30' })]
+    expect(filterBySnr(all, 20).map(x => x.seq)).toEqual([2])
+  })
+})
+
+describe('tableView', () => {
+  const many = Array.from({ length: 250 }, (_, i) => c(i + 1, { snr: (i * 7) % 50, dm: i % 10 }))
+
+  it('defaults to newest first, one page of TABLE_LIMIT rows', () => {
+    const v = tableView(many)
+    expect(v.rows.length).toBe(TABLE_LIMIT)
+    expect(v.rows[0].seq).toBe(250)
+    expect(v.rows[TABLE_LIMIT - 1].seq).toBe(51)
+    expect([v.page, v.pages, v.total]).toEqual([0, 2, 250])
   })
 
-  it('defaults to TABLE_LIMIT rows', () => {
-    const rows = latestRows(Array.from({ length: 250 }, (_, i) => c(i + 1)))
-    expect(rows.length).toBe(TABLE_LIMIT)
-    expect(rows[0].seq).toBe(250)
-    expect(rows[TABLE_LIMIT - 1].seq).toBe(51)
+  it('pages through the rest', () => {
+    const v = tableView(many, { page: 1 })
+    expect(v.rows.map(x => x.seq)).toEqual(Array.from({ length: 50 }, (_, i) => 50 - i))
+  })
+
+  it('clamps the page to the last one', () => {
+    const v = tableView(many, { page: 9 })
+    expect(v.page).toBe(1)
+    expect(v.rows[0].seq).toBe(50)
+  })
+
+  it('sorts by any column, either way, ties by newest first', () => {
+    const rows = [c(1, { snr: 9 }), c(2, { snr: 261 }), c(3, { snr: 9 }), c(4, { snr: 40 })]
+    expect(tableView(rows, { sortKey: 'snr', sortDir: 'desc' }).rows.map(x => x.seq)).toEqual([2, 4, 3, 1])
+    expect(tableView(rows, { sortKey: 'snr', sortDir: 'asc' }).rows.map(x => x.seq)).toEqual([3, 1, 4, 2])
+  })
+
+  it('sorts text columns as text and puts missing values last either way', () => {
+    const rows = [c(1, { beam_id: '10' }), c(2, { beam_id: null }), c(3, { beam_id: '9' })]
+    expect(tableView(rows, { sortKey: 'beam_id', sortDir: 'asc' }).rows.map(x => x.seq)).toEqual([1, 3, 2])
+    expect(tableView(rows, { sortKey: 'beam_id', sortDir: 'desc' }).rows.map(x => x.seq)).toEqual([3, 1, 2])
+  })
+
+  it('does not reorder the candidates it was given', () => {
+    const rows = [c(1, { snr: 1 }), c(2, { snr: 2 })]
+    tableView(rows, { sortKey: 'snr', sortDir: 'desc' })
+    expect(rows.map(x => x.seq)).toEqual([1, 2])
+  })
+
+  it('copes with nothing', () => {
+    expect(tableView([])).toEqual({ rows: [], page: 0, pages: 1, total: 0 })
   })
 })
 

@@ -5,7 +5,10 @@ Kafka topic. It is a development and demo aid for checking what cheetah
 streams, not an SDP component.
 
 - **Live tab:** counts, a DM against time plot (colour and size by S/N) and a
-  table of the latest 200 candidates. Click a point or a row to open it.
+  table of every candidate held, 200 per page. Click a column heading to sort
+  by it (again to reverse); sorting by S/N puts the real pulses at the top. A
+  minimum S/N box filters both the plot and the table. Click a point or a row
+  to open it.
 - **Candidate tab:** the candidate's envelope and SPCCL fields, its Kafka key,
   partition and offset, and a waterfall of the
   candidate's payload (frequency against time).

@@ -58,11 +58,41 @@ export function streamReducer(state, action) {
   }
 }
 
-export function latestRows(candidates, limit = TABLE_LIMIT) {
-  return candidates.slice(-limit).reverse()
+const isNumber = x => typeof x === 'number' && Number.isFinite(x)
+
+// Candidates with a numeric S/N at or above minSnr; everything when minSnr is 0.
+export function filterBySnr(candidates, minSnr) {
+  if (!minSnr) return candidates
+  return candidates.filter(c => isNumber(c.snr) && c.snr >= minSnr)
 }
 
-const isNumber = x => typeof x === 'number' && Number.isFinite(x)
+function compareValues(a, b) {
+  if (isNumber(a) && isNumber(b)) return a - b
+  return String(a).localeCompare(String(b))
+}
+
+// One page of the table: sorted by any column (missing values last, ties newest first),
+// with the page number clamped so a shrinking list never leaves an empty page.
+export function tableView(candidates, { sortKey = 'seq', sortDir = 'desc', page = 0, pageSize = TABLE_LIMIT } = {}) {
+  const sign = sortDir === 'asc' ? 1 : -1
+  const sorted = candidates.slice().sort((x, y) => {
+    const a = x[sortKey]
+    const b = y[sortKey]
+    const aMissing = a == null || a === ''
+    const bMissing = b == null || b === ''
+    if (aMissing !== bMissing) return aMissing ? 1 : -1
+    const order = aMissing ? 0 : sign * compareValues(a, b)
+    return order || y.seq - x.seq
+  })
+  const pages = Math.max(1, Math.ceil(sorted.length / pageSize))
+  const current = Math.min(Math.max(page, 0), pages - 1)
+  return {
+    rows: sorted.slice(current * pageSize, (current + 1) * pageSize),
+    page: current,
+    pages,
+    total: sorted.length,
+  }
+}
 
 // [seconds since the earliest candidate, dm, snr, message_id] for each plottable candidate.
 // Only real numbers get through: the plot's tooltip is HTML, so a string here would be markup.

@@ -7,6 +7,8 @@ export default function App() {
   const [state, dispatch] = useCandidateStream()
   const [tab, setTab] = useState('live')
   const [selected, setSelected] = useState(null)
+  // kept here so sorting, filtering and paging survive a trip to the Candidate tab
+  const [view, setView] = useState({ sortKey: 'seq', sortDir: 'desc', page: 0, minSnr: 0 })
 
   const select = useCallback(candidate => {
     setSelected(candidate)
@@ -31,7 +33,7 @@ export default function App() {
         </nav>
       </header>
       {tab === 'live'
-        ? <LiveTab state={state} onClear={() => dispatch({ type: 'clear' })} onSelect={select} />
+        ? <LiveTab state={state} view={view} onView={setView} onClear={() => dispatch({ type: 'clear' })} onSelect={select} />
         : <CandidateTab candidate={selected} />}
     </div>
   )

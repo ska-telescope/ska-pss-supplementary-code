@@ -40,6 +40,15 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system
 .hint { color: var(--muted); margin: 4px 0 12px; }
 /* narrow screens scroll the table, not the page */
 .table-wrap { overflow-x: auto; }
+.filter { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.filter input { width: 7ch; font: inherit; }
+.muted { color: var(--muted); }
+table.candidates th button.sort { background: none; border: 0; padding: 0; color: inherit; font: inherit;
+  font-weight: 600; cursor: pointer; }
+table.candidates th[aria-sort="ascending"] button.sort,
+table.candidates th[aria-sort="descending"] button.sort { color: var(--accent); }
+.pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end;
+  padding: 8px 0; font-variant-numeric: tabular-nums; }
 table.candidates { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.candidates th, table.candidates td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 table.candidates tbody tr { cursor: pointer; }
