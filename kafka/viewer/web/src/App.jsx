@@ -1,4 +1,38 @@
-// placeholder, replaced by the real app in a later task
+import { useCallback, useState } from 'react'
+import CandidateTab from './CandidateTab.jsx'
+import LiveTab from './LiveTab.jsx'
+import { useCandidateStream } from './useCandidateStream.js'
+
 export default function App() {
-  return <p>PSS candidates</p>
+  const [state, dispatch] = useCandidateStream()
+  const [tab, setTab] = useState('live')
+  const [selected, setSelected] = useState(null)
+
+  const select = useCallback(candidate => {
+    setSelected(candidate)
+    setTab('candidate')
+  }, [])
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>PSS candidates</h1>
+        <nav className="tabs">
+          <button className={tab === 'live' ? 'active' : ''} onClick={() => setTab('live')}>
+            Live
+          </button>
+          <button
+            className={tab === 'candidate' ? 'active' : ''}
+            onClick={() => setTab('candidate')}
+            disabled={!selected}
+          >
+            Candidate
+          </button>
+        </nav>
+      </header>
+      {tab === 'live'
+        ? <LiveTab state={state} onClear={() => dispatch({ type: 'clear' })} onSelect={select} />
+        : <CandidateTab candidate={selected} />}
+    </div>
+  )
 }
