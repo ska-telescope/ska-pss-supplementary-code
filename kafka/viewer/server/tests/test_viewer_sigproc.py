@@ -64,3 +64,17 @@ def test_not_a_sigproc_file(tmp_path):
     p.write_bytes(b"this is not a filterbank file")
     with pytest.raises(ValueError, match="not a sigproc"):
         read_header(p)
+
+
+def test_truncated_int_value(tmp_path):
+    p = tmp_path / "x.fil"
+    p.write_bytes(_s("HEADER_START") + _s("nchans") + b"\x01")
+    with pytest.raises(ValueError, match="ended early"):
+        read_header(p)
+
+
+def test_truncated_keyword_string(tmp_path):
+    p = tmp_path / "x.fil"
+    p.write_bytes(_s("HEADER_START") + _s("nchans")[:6])
+    with pytest.raises(ValueError, match="ended early"):
+        read_header(p)

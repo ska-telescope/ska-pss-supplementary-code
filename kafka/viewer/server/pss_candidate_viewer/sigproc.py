@@ -27,15 +27,20 @@ class FilterbankHeader:
         return asdict(self)
 
 
-def _read_string(f: BinaryIO) -> str:
-    raw = f.read(4)
-    if len(raw) != 4:
+def _read_exact(f: BinaryIO, n: int) -> bytes:
+    # a short read means the file was cut off, which struct would report as struct.error
+    raw = f.read(n)
+    if len(raw) != n:
         raise ValueError("header ended early")
-    (n,) = struct.unpack("<i", raw)
+    return raw
+
+
+def _read_string(f: BinaryIO) -> str:
+    (n,) = struct.unpack("<i", _read_exact(f, 4))
     # sigproc keywords are short; anything else means this is not a header
     if not 1 <= n <= 80:
         raise ValueError(f"bad header string length {n}")
-    return f.read(n).decode("ascii", errors="replace")
+    return _read_exact(f, n).decode("ascii", errors="replace")
 
 
 def read_header(path: str | Path) -> FilterbankHeader:
@@ -52,9 +57,9 @@ def read_header(path: str | Path) -> FilterbankHeader:
             if key == "HEADER_END":
                 break
             if key in _INT_KEYS:
-                (fields[key],) = struct.unpack("<i", f.read(4))
+                (fields[key],) = struct.unpack("<i", _read_exact(f, 4))
             elif key in _DOUBLE_KEYS:
-                (fields[key],) = struct.unpack("<d", f.read(8))
+                (fields[key],) = struct.unpack("<d", _read_exact(f, 8))
             elif key in _STRING_KEYS:
                 fields[key] = _read_string(f)
             else:
