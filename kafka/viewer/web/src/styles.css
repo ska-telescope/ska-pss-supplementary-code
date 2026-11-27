@@ -1,0 +1,57 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1d1f23;
+  --muted: #5f6670;
+  --line: #d9dce1;
+  --accent: #2f6fdb;
+  --warn: #b3261e;
+  --ok: #1f7a3a;
+  --row-hover: #f1f4f9;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171a;
+    --fg: #e6e8eb;
+    --muted: #9aa1ab;
+    --line: #2c3036;
+    --accent: #7aa7ff;
+    --warn: #ff8a80;
+    --ok: #7ad88f;
+    --row-hover: #1f2328;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
+.app { max-width: 1200px; margin: 0 auto; padding: 0 16px 32px; }
+.topbar { display: flex; align-items: center; gap: 24px; border-bottom: 1px solid var(--line); }
+.topbar h1 { font-size: 18px; margin: 12px 0; }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted);
+  padding: 14px 10px; font: inherit; cursor: pointer; }
+.tabs button.active { color: var(--fg); border-bottom-color: var(--accent); }
+.tabs button:disabled { opacity: 0.4; cursor: default; }
+.statusbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 10px 0;
+  font-variant-numeric: tabular-nums; }
+.statusbar button { margin-left: auto; }
+.ok { color: var(--ok); }
+.warn { color: var(--warn); }
+.statusbar .warn[title] { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plot { width: 100%; height: 420px; }
+.hint { color: var(--muted); margin: 4px 0 12px; }
+table.candidates { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.candidates th, table.candidates td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+table.candidates tbody tr { cursor: pointer; }
+table.candidates tbody tr:hover { background: var(--row-hover); }
+.candidate { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 24px; padding-top: 12px; }
+@media (max-width: 800px) { .candidate { grid-template-columns: 1fr; } }
+.candidate h2 { font-size: 15px; }
+dl { margin: 0; }
+dl div { display: flex; gap: 12px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+dt { color: var(--muted); min-width: 140px; }
+dd { margin: 0; word-break: break-all; }
+.waterfall-body { display: flex; gap: 8px; margin-top: 8px; }
+.freq-axis { display: flex; flex-direction: column; justify-content: space-between; color: var(--muted);
+  font-size: 12px; text-align: right; min-width: 80px; }
+.waterfall canvas { flex: 1; width: 100%; height: 420px; image-rendering: pixelated; border: 1px solid var(--line); }
+.time-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px;
+  margin-left: 88px; margin-top: 4px; }
