@@ -1,0 +1,64 @@
+// State for the live view, driven by WebSocket messages ({type: 'snapshot'|'batch', ...})
+// plus local 'clear' and 'connection' actions.
+
+export const HISTORY_LIMIT = 20000
+export const TABLE_LIMIT = 200
+
+export const initialState = {
+  candidates: [],
+  counters: null,
+  dropped: 0,
+  clearedAtSeq: 0,
+  connection: 'connecting',
+}
+
+function cap(list) {
+  return list.length > HISTORY_LIMIT ? list.slice(list.length - HISTORY_LIMIT) : list
+}
+
+export function streamReducer(state, action) {
+  switch (action.type) {
+    case 'snapshot':
+      return {
+        ...state,
+        // after a Clear, a reconnect's snapshot must not bring back what was cleared
+        candidates: cap(action.candidates.filter(c => c.seq > state.clearedAtSeq)),
+        counters: action.counters,
+        connection: 'connected',
+      }
+    case 'batch':
+      if (action.candidates.length === 0 && !action.dropped) {
+        // keep the same array so the plot does not redraw for a counters-only update
+        return { ...state, counters: action.counters }
+      }
+      return {
+        ...state,
+        candidates: cap(state.candidates.concat(action.candidates)),
+        counters: action.counters,
+        dropped: state.dropped + (action.dropped || 0),
+      }
+    case 'clear': {
+      const last = state.candidates.length
+        ? state.candidates[state.candidates.length - 1].seq
+        : state.clearedAtSeq
+      return { ...state, candidates: [], dropped: 0, clearedAtSeq: last }
+    }
+    case 'connection':
+      return { ...state, connection: action.status }
+    default:
+      return state
+  }
+}
+
+export function latestRows(candidates, limit = TABLE_LIMIT) {
+  return candidates.slice(-limit).reverse()
+}
+
+// [seconds since the earliest candidate, dm, snr, message_id] for each plottable candidate
+export function plotPoints(candidates) {
+  const usable = candidates.filter(c => c.mjd != null && c.dm != null)
+  if (usable.length === 0) return []
+  let t0 = usable[0].mjd
+  for (const c of usable) if (c.mjd < t0) t0 = c.mjd
+  return usable.map(c => [(c.mjd - t0) * 86400, c.dm, c.snr ?? 0, c.message_id])
+}
