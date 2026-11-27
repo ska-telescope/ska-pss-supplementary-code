@@ -52,17 +52,24 @@ class KafkaSource:
         try:
             while not self._stop.is_set():
                 msg = consumer.poll(self._poll_timeout_s)
-                if msg is None:
-                    continue
-                err = msg.error()
-                if err is not None:
-                    if err.code() == KafkaError._PARTITION_EOF:
-                        self._store.set_broker_error(None)
-                    else:
-                        self._store.set_broker_error(str(err))
-                    continue
-                self._store.set_broker_error(None)
-                process_message(self._store, msg.key(), msg.value(),
-                                msg.partition(), msg.offset())
+                if msg is not None:
+                    self._handle(msg)
         finally:
             consumer.close()
+
+    def _handle(self, msg) -> None:
+        err = msg.error()
+        if err is not None:
+            if err.code() == KafkaError._PARTITION_EOF:
+                self._store.set_broker_error(None)
+            else:
+                self._store.set_broker_error(str(err))
+            return
+        self._store.set_broker_error(None)
+        try:
+            process_message(self._store, msg.key(), msg.value(),
+                            msg.partition(), msg.offset())
+        except Exception as e:
+            # a bug in our own handling of one message must not stop ingestion
+            log.exception("failed to process message at offset %s", msg.offset())
+            self._store.add_invalid(f"viewer error: {e}")
