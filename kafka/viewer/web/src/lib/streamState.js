@@ -54,11 +54,14 @@ export function latestRows(candidates, limit = TABLE_LIMIT) {
   return candidates.slice(-limit).reverse()
 }
 
-// [seconds since the earliest candidate, dm, snr, message_id] for each plottable candidate
+const isNumber = x => typeof x === 'number' && Number.isFinite(x)
+
+// [seconds since the earliest candidate, dm, snr, message_id] for each plottable candidate.
+// Only real numbers get through: the plot's tooltip is HTML, so a string here would be markup.
 export function plotPoints(candidates) {
-  const usable = candidates.filter(c => c.mjd != null && c.dm != null)
+  const usable = candidates.filter(c => isNumber(c.mjd) && isNumber(c.dm))
   if (usable.length === 0) return []
   let t0 = usable[0].mjd
   for (const c of usable) if (c.mjd < t0) t0 = c.mjd
-  return usable.map(c => [(c.mjd - t0) * 86400, c.dm, c.snr ?? 0, c.message_id])
+  return usable.map(c => [(c.mjd - t0) * 86400, c.dm, isNumber(c.snr) ? c.snr : 0, c.message_id])
 }

@@ -68,6 +68,18 @@ describe('plotPoints', () => {
     expect(pts[1]).toEqual([0, 100, 10, 'm2'])
   })
 
+  it('skips candidates whose dm is not a number, so no string reaches the tooltip', () => {
+    expect(plotPoints([c(1, { dm: '<img src=x onerror=alert(1)>' }), c(2)]).map(p => p[3])).toEqual(['m2'])
+  })
+
+  it('skips candidates whose mjd is not a number', () => {
+    expect(plotPoints([c(1, { mjd: true }), c(2)]).map(p => p[3])).toEqual(['m2'])
+  })
+
+  it('plots a non-numeric snr as 0', () => {
+    expect(plotPoints([c(1, { snr: '9' })])[0][2]).toBe(0)
+  })
+
   it('is empty with nothing to plot', () => {
     expect(plotPoints([])).toEqual([])
   })
