@@ -25,7 +25,8 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--bootstrap-servers", default="localhost:9092")
     p.add_argument("--topic", default="pss-single-pulse-candidates")
     p.add_argument("--from-beginning", action="store_true",
-                   help="replay what is already on the topic instead of starting at the newest")
+                   help="replay what is already on the topic instead of starting at the newest; "
+                        "use this if the topic may not exist yet when the viewer starts")
     p.add_argument("--filterbank", type=Path,
                    help="input .fil file; its header gives the waterfall's channels, "
                         "frequencies, sample time and bits")
@@ -37,7 +38,9 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
                    help="memory for recent payloads; older candidates have no waterfall")
     p.add_argument("--static-dir", type=Path, default=DEFAULT_STATIC_DIR,
                    help="built front end (npm run build in kafka/viewer/web)")
-    p.add_argument("--log-level", default="INFO")
+    # checked here, so a level uvicorn would reject fails before the source starts
+    p.add_argument("--log-level", type=str.lower, default="info",
+                   choices=["critical", "error", "warning", "info", "debug"])
     args = p.parse_args(argv)
     # parser.error exits with code 2, like any other bad argument
     if args.history < 1:
@@ -73,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
              args.host, args.port)
     try:
         uvicorn.run(create_app(store, header, args.static_dir), host=args.host, port=args.port,
-                    log_level=args.log_level.lower())
+                    log_level=args.log_level)
     finally:
         source.stop()
     return 0

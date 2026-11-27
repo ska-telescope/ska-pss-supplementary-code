@@ -40,3 +40,13 @@ def test_negative_payload_cache_rejected():
     with pytest.raises(SystemExit) as e:
         cli._parse_args(["--payload-cache-mb", "-1"])
     assert e.value.code == 2
+
+
+def test_unknown_log_level_rejected():
+    with pytest.raises(SystemExit) as e:
+        cli._parse_args(["--log-level", "warn"])
+    assert e.value.code == 2
+
+
+def test_log_level_is_case_insensitive():
+    assert cli._parse_args(["--log-level", "DEBUG"]).log_level == "debug"
