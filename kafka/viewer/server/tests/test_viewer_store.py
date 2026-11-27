@@ -89,3 +89,13 @@ def test_rate_counts_arrivals_in_last_second():
     assert s.counters()["rate_per_s"] == 3
     now[0] = 101.2
     assert s.counters()["rate_per_s"] == 2
+
+
+def test_arrivals_are_pruned_on_add_without_reading_counters():
+    now = [100.0]
+    s = CandidateStore(clock=lambda: now[0])
+    for i in range(5):
+        s.add_valid(rec(i), None)
+    now[0] = 101.5
+    s.add_invalid("bad")
+    assert len(s._arrivals) == 1

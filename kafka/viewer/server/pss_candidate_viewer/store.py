@@ -34,7 +34,7 @@ class CandidateStore:
             stored = dict(record, seq=self._seq)
             self._records.append(stored)
             self._valid += 1
-            self._arrivals.append(self._clock())
+            self._record_arrival_locked()
             if payload is not None:
                 self._cache_payload(stored["message_id"], payload)
             return stored
@@ -43,7 +43,7 @@ class CandidateStore:
         with self._lock:
             self._invalid += 1
             self._last_error = error
-            self._arrivals.append(self._clock())
+            self._record_arrival_locked()
 
     def set_broker_error(self, error: str | None) -> None:
         with self._lock:
@@ -87,10 +87,18 @@ class CandidateStore:
             _, evicted = self._payloads.popitem(last=False)
             self._payload_bytes -= len(evicted)
 
-    def _counters_locked(self) -> dict[str, Any]:
+    def _record_arrival_locked(self) -> None:
         now = self._clock()
+        self._arrivals.append(now)
+        # prune here too, so the deque stays bounded when nothing reads counters
+        self._prune_arrivals_locked(now)
+
+    def _prune_arrivals_locked(self, now: float) -> None:
         while self._arrivals and now - self._arrivals[0] > 1.0:
             self._arrivals.popleft()
+
+    def _counters_locked(self) -> dict[str, Any]:
+        self._prune_arrivals_locked(self._clock())
         return {
             "received": self._valid + self._invalid,
             "valid": self._valid,
