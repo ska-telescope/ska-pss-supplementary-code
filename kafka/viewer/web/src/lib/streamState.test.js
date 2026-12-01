@@ -245,9 +245,10 @@ describe('eventCurve', () => {
 
   it('keeps the highest S/N per DM and counts what was merged', () => {
     const sel = at(1, 0, { dm: 100, snr: 50, width: 1 })
-    const list = [sel, at(2, 0.001, { dm: 100, snr: 80, width: 4 }), at(3, 0.002, { dm: 100, snr: 60, width: 2 })]
+    const winner = at(2, 0.001, { dm: 100, snr: 80, width: 4 })
+    const list = [sel, winner, at(3, 0.002, { dm: 100, snr: 60, width: 2 })]
     expect(eventCurve(list, sel, 0.05).points).toEqual([
-      { dm: 100, snr: 80, width: 4, message_id: 'm2', merged: 3 },
+      { dm: 100, snr: 80, width: 4, message_id: 'm2', merged: 3, candidate: winner },
     ])
   })
 
@@ -260,6 +261,19 @@ describe('eventCurve', () => {
     const sel = at(1, 0)
     const list = [sel, at(2, 0, { dm: 'x' }), at(3, 0, { snr: null }), c(4, { mjd: 'x' })]
     expect(eventCurve(list, sel, 0.05).count).toBe(1)
+  })
+
+  it('works from the others when the selected candidate is not in the list', () => {
+    const sel = at(1, 0, { dm: 100 })
+    const { points, count } = eventCurve([at(2, 0.01, { dm: 90 }), at(3, -0.01, { dm: 110 })], sel, 0.05)
+    expect(count).toBe(2)
+    expect(points.map(p => p.message_id)).toEqual(['m2', 'm3'])
+  })
+
+  it('sorts points by DM whatever the input order', () => {
+    const sel = at(1, 0, { dm: 50 })
+    const list = [at(2, 0, { dm: 120 }), sel, at(3, 0, { dm: 7 }), at(4, 0, { dm: 80 })]
+    expect(eventCurve(list, sel, 0.05).points.map(p => p.dm)).toEqual([7, 50, 80, 120])
   })
 
   it('is empty when the selected candidate has no numeric mjd', () => {

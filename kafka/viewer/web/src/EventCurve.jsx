@@ -6,28 +6,32 @@ const isNumber = x => typeof x === 'number' && Number.isFinite(x)
 
 export default function EventCurve({ candidate, candidates, onSelect }) {
   const [el, chart] = useEcharts()
-  const [windowMs, setWindowMs] = useState(50)
+  const [windowText, setWindowText] = useState('50')
+  const parsed = Number(windowText)
+  // empty, zero, negative or non-finite input falls back to the default
+  const windowMs = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 3_600_000) : 50
   const curve = useMemo(() => eventCurve(candidates, candidate, windowMs / 1000), [candidates, candidate, windowMs])
 
-  // the whole DM range seen, so a peak at DM 0 (RFI) shows as clearly as a dispersed one
+  // the whole DM range seen, so a peak at DM 0 (RFI) shows as clearly as a dispersed one;
+  // includes the selected candidate so its marker stays on the axis after Clear
   const extent = useMemo(() => {
-    let lo = Infinity
-    let hi = -Infinity
+    let lo = isNumber(candidate.dm) ? candidate.dm : Infinity
+    let hi = isNumber(candidate.dm) ? candidate.dm : -Infinity
     for (const c of candidates) if (isNumber(c.dm)) { lo = Math.min(lo, c.dm); hi = Math.max(hi, c.dm) }
-    return lo <= hi ? [lo, hi] : [0, 1]
-  }, [candidates])
-
-  const byId = useMemo(() => new Map(candidates.map(c => [c.message_id, c])), [candidates])
+    if (lo > hi) return [0, 1]
+    // pad a single value so a lone point is not on the plot edge
+    return lo === hi ? [lo - 1, hi + 1] : [lo, hi]
+  }, [candidates, candidate.dm])
 
   useEffect(() => {
     chart.current.off('click')
     chart.current.on('click', 'series', p => {
       // only the curve: the selected marker's dataIndex does not index curve.points
       if (p.seriesIndex !== 0) return
-      const c = byId.get(curve.points[p.dataIndex]?.message_id)
+      const c = curve.points[p.dataIndex]?.candidate
       if (c) onSelect(c)
     })
-  }, [byId, curve, onSelect])
+  }, [curve, onSelect])
 
   useEffect(() => {
     const selectedPoint = isNumber(candidate.dm) && isNumber(candidate.snr) ? [[candidate.dm, candidate.snr]] : []
@@ -43,7 +47,7 @@ export default function EventCurve({ candidate, candidates, onSelect }) {
           if (p.seriesIndex !== 0) return 'selected candidate'
           const pt = curve.points[p.dataIndex]
           const width = pt.width == null ? 'unknown' : `${pt.width} ms`
-          return `DM ${pt.dm}<br>S/N ${pt.snr.toFixed(1)}<br>width ${width}<br>${pt.merged} merged`
+          return `DM ${pt.dm.toFixed(2)}<br>S/N ${pt.snr.toFixed(1)}<br>width ${width}<br>${pt.merged} merged`
         },
       },
       series: [
@@ -58,8 +62,8 @@ export default function EventCurve({ candidate, candidates, onSelect }) {
       <label className="filter">
         Window ±{' '}
         <input
-          type="number" min="1" step="10" value={windowMs}
-          onChange={e => setWindowMs(Math.max(1, Number(e.target.value) || 1))}
+          type="number" min="1" step="10" value={windowText}
+          onChange={e => setWindowText(e.target.value)}
         />{' '}
         ms <span className="muted">{curve.count} candidates in window</span>
       </label>

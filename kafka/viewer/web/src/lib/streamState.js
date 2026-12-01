@@ -180,7 +180,8 @@ export function snrDmPoints(candidates) {
 
 // The selected candidate's event as one S/N against DM curve: every candidate within
 // windowS seconds of it (ignoring any S/N filter, so the faint wings show), keeping the
-// highest S/N at each DM. count is how many candidates fell in the window.
+// highest S/N at each DM, with that candidate on the point. count is how many candidates
+// fell in the window.
 export function eventCurve(candidates, selected, windowS) {
   if (!isNumber(selected?.mjd)) return { points: [], count: 0 }
   const half = windowS / 86400
@@ -193,10 +194,10 @@ export function eventCurve(candidates, selected, windowS) {
     const width = isNumber(c.width) ? c.width : null
     const prev = best.get(c.dm)
     if (!prev) {
-      best.set(c.dm, { dm: c.dm, snr: c.snr, width, message_id: c.message_id, merged: 1 })
+      best.set(c.dm, { dm: c.dm, snr: c.snr, width, message_id: c.message_id, merged: 1, candidate: c })
     } else {
       prev.merged++
-      if (c.snr > prev.snr) Object.assign(prev, { snr: c.snr, width, message_id: c.message_id })
+      if (c.snr > prev.snr) Object.assign(prev, { snr: c.snr, width, message_id: c.message_id, candidate: c })
     }
   }
   return { points: [...best.values()].sort((a, b) => a.dm - b.dm), count }
