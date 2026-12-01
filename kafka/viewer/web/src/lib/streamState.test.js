@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HISTORY_LIMIT, SNR_SCALE_MIN, TABLE_LIMIT, dmHistogram, eventCurve, filterBySnr, histogram, initialState, plotPoints, snrDmPoints, snrHistogram, streamReducer, tableView } from './streamState.js'
+import { HISTORY_LIMIT, SNR_SCALE_MIN, TABLE_LIMIT, binOverlaps, dmHistogram, eventCurve, filterByBins, filterBySnr, histogram, initialState, plotPoints, snrDmPoints, snrHistogram, streamReducer, tableView, toggleBin } from './streamState.js'
 
 const c = (seq, extra = {}) => ({ seq, message_id: `m${seq}`, mjd: 61371.6, dm: 100, snr: 10, ...extra })
 const counters = { received: 1 }
@@ -278,5 +278,62 @@ describe('eventCurve', () => {
 
   it('is empty when the selected candidate has no numeric mjd', () => {
     expect(eventCurve([c(1)], c(1, { mjd: null }), 0.05)).toEqual({ points: [], count: 0 })
+  })
+})
+
+describe('filterByBins', () => {
+  const list = [
+    c(1, { snr: 8, dm: 10 }),
+    c(2, { snr: 10, dm: 10 }),
+    c(3, { snr: 12, dm: 20 }),
+    c(4, { snr: 'x', dm: 20 }),
+  ]
+
+  it('returns the same list with no bins chosen', () => {
+    expect(filterByBins(list, { snrBin: null, dmBin: null })).toBe(list)
+  })
+
+  it('keeps [x0, x1) for an open bin', () => {
+    expect(filterByBins(list, { snrBin: { x0: 8, x1: 10, closed: false } }).map(x => x.seq)).toEqual([1])
+  })
+
+  it('includes the top edge for a closed (last) bin', () => {
+    expect(filterByBins(list, { snrBin: { x0: 10, x1: 12, closed: true } }).map(x => x.seq)).toEqual([2, 3])
+  })
+
+  it('combines an S/N bin and a DM bin, dropping non-numbers', () => {
+    const out = filterByBins(list, { snrBin: { x0: 8, x1: 12, closed: true }, dmBin: { x0: 20, x1: 21, closed: false } })
+    expect(out.map(x => x.seq)).toEqual([3])
+  })
+})
+
+describe('toggleBin', () => {
+  const bins = [{ x0: 0, x1: 1, count: 3 }, { x0: 1, x1: 2, count: 1 }]
+
+  it('chooses a bin, marking the last one closed', () => {
+    expect(toggleBin(null, bins, 0)).toEqual({ x0: 0, x1: 1, closed: false })
+    expect(toggleBin(null, bins, 1)).toEqual({ x0: 1, x1: 2, closed: true })
+  })
+
+  it('clears the choice when the same range is clicked again', () => {
+    expect(toggleBin({ x0: 0, x1: 1, closed: false }, bins, 0)).toBeNull()
+  })
+
+  it('switches to a different bin', () => {
+    expect(toggleBin({ x0: 0, x1: 1, closed: false }, bins, 1)).toEqual({ x0: 1, x1: 2, closed: true })
+  })
+})
+
+describe('binOverlaps', () => {
+  it('is true for bars overlapping the chosen range and false otherwise', () => {
+    const chosen = { x0: 1, x1: 2, closed: false }
+    expect(binOverlaps({ x0: 1.5, x1: 2.5 }, chosen)).toBe(true)
+    expect(binOverlaps({ x0: 2, x1: 3 }, chosen)).toBe(false)
+    expect(binOverlaps({ x0: 0, x1: 1 }, chosen)).toBe(false)
+    expect(binOverlaps({ x0: 0, x1: 1 }, null)).toBe(false)
+  })
+
+  it('is true for the zero-width bin of a histogram whose values are all equal', () => {
+    expect(binOverlaps({ x0: 5, x1: 5 }, { x0: 5, x1: 5, closed: true })).toBe(true)
   })
 })

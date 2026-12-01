@@ -8,7 +8,7 @@ export default function App() {
   const [tab, setTab] = useState('live')
   const [selected, setSelected] = useState(null)
   // kept here so sorting, filtering and paging survive a trip to the Candidate tab
-  const [view, setView] = useState({ sortKey: 'seq', sortDir: 'desc', page: 0, minSnr: 0 })
+  const [view, setView] = useState({ sortKey: 'seq', sortDir: 'desc', page: 0, minSnr: 0, snrBin: null, dmBin: null })
 
   const select = useCallback(candidate => {
     setSelected(candidate)

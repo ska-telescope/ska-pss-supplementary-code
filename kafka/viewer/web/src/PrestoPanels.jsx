@@ -1,11 +1,15 @@
-import { useEffect, useMemo } from 'react'
-import { SNR_SCALE_MAX, SNR_SCALE_MIN, VIRIDIS, dmHistogram, snrDmPoints, snrHistogram } from './lib/streamState.js'
+import { useEffect, useMemo, useRef } from 'react'
+import { SNR_SCALE_MAX, SNR_SCALE_MIN, VIRIDIS, binOverlaps, dmHistogram, snrDmPoints, snrHistogram, toggleBin } from './lib/streamState.js'
 import { useEcharts } from './useEcharts.js'
 
 const GRID = { left: 50, right: 12, top: 24, bottom: 36 }
 
-function Histogram({ bins, title, xName, logY }) {
+function Histogram({ bins, title, xName, logY, chosen, onChoose }) {
   const [el, chart] = useEcharts()
+  useEffect(() => {
+    chart.current.off('click')
+    chart.current.on('click', 'series', p => onChoose(toggleBin(chosen, bins, p.dataIndex)))
+  }, [bins, chosen, onChoose])
   useEffect(() => {
     chart.current.setOption({
       animation: false,
@@ -24,14 +28,31 @@ function Histogram({ bins, title, xName, logY }) {
           return `${b.x0.toFixed(1)} to ${b.x1.toFixed(1)}<br>${b.count} candidates`
         },
       },
-      series: [{ type: 'bar', barCategoryGap: 0, data: bins.map(b => (logY && b.count === 0 ? null : b.count)) }],
+      series: [{
+        type: 'bar', barCategoryGap: 0,
+        data: bins.map(b => ({
+          value: logY && b.count === 0 ? null : b.count,
+          // bars overlapping the chosen range are highlighted
+          itemStyle: binOverlaps(b, chosen) ? { color: '#ff5a5f' } : undefined,
+        })),
+      }],
     })
-  }, [bins, title, xName, logY])
+  }, [bins, title, xName, logY, chosen])
   return <div ref={el} className="panel" />
 }
 
-function SnrDm({ points }) {
+function SnrDm({ points, candidates, onSelect }) {
   const [el, chart] = useEcharts()
+  // the candidate is looked up at click time, so no lookup table is rebuilt on every batch
+  const latest = useRef(candidates)
+  latest.current = candidates
+  useEffect(() => {
+    chart.current.off('click')
+    chart.current.on('click', 'series', p => {
+      const c = latest.current.find(x => x.message_id === p.value[3]) // value[3] is the message_id
+      if (c) onSelect(c)
+    })
+  }, [onSelect])
   useEffect(() => {
     chart.current.setOption({
       animation: false,
@@ -54,15 +75,18 @@ function SnrDm({ points }) {
 
 // The three summary plots from PRESTO's single pulse search output, for whatever the
 // Live tab is currently showing.
-export default function PrestoPanels({ candidates, minSnr }) {
-  const snrBins = useMemo(() => snrHistogram(candidates, minSnr), [candidates, minSnr])
+export default function PrestoPanels({ candidates, view, onView, onSelect }) {
+  const snrBins = useMemo(() => snrHistogram(candidates, view.minSnr), [candidates, view.minSnr])
   const dmBins = useMemo(() => dmHistogram(candidates), [candidates])
   const points = useMemo(() => snrDmPoints(candidates), [candidates])
   return (
     <div className="panels">
-      <Histogram bins={snrBins} title="Number against S/N" xName="S/N" logY />
-      <Histogram bins={dmBins} title="Number against DM" xName="DM" />
-      <SnrDm points={points} />
+      {/* choosing a bin goes back to the table's first page */}
+      <Histogram bins={snrBins} title="Number against S/N" xName="S/N" logY
+        chosen={view.snrBin} onChoose={snrBin => onView({ ...view, snrBin, page: 0 })} />
+      <Histogram bins={dmBins} title="Number against DM" xName="DM"
+        chosen={view.dmBin} onChoose={dmBin => onView({ ...view, dmBin, page: 0 })} />
+      <SnrDm points={points} candidates={candidates} onSelect={onSelect} />
     </div>
   )
 }

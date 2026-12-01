@@ -202,3 +202,30 @@ export function eventCurve(candidates, selected, windowS) {
   }
   return { points: [...best.values()].sort((a, b) => a.dm - b.dm), count }
 }
+
+function inBin(value, bin) {
+  if (!isNumber(value)) return false
+  return value >= bin.x0 && (value < bin.x1 || (bin.closed && value === bin.x1))
+}
+
+// Candidates inside the chosen S/N and DM bins (either may be null). The same list comes
+// back when neither is chosen, so memoised views do not recompute.
+export function filterByBins(candidates, { snrBin, dmBin }) {
+  if (!snrBin && !dmBin) return candidates
+  return candidates.filter(c => (!snrBin || inBin(c.snr, snrBin)) && (!dmBin || inBin(c.dm, dmBin)))
+}
+
+// The new choice after clicking bar `index`: that bar's range (its top edge included if it
+// is the last bar), or null if the same range was already chosen.
+export function toggleBin(current, bins, index) {
+  const b = bins[index]
+  if (current && current.x0 === b.x0 && current.x1 === b.x1) return null
+  return { x0: b.x0, x1: b.x1, closed: index === bins.length - 1 }
+}
+
+// Whether a bar overlaps the chosen range, for highlighting it. An exact match also counts,
+// so the single zero-width bar of an all-equal histogram still lights up.
+export function binOverlaps(bar, chosen) {
+  if (!chosen) return false
+  return (bar.x0 < chosen.x1 && bar.x1 > chosen.x0) || (bar.x0 === chosen.x0 && bar.x1 === chosen.x1)
+}
