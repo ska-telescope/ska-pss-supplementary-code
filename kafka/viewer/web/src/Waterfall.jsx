@@ -1,43 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { readSamples, sampleCount, toRgba, waterfallGrid } from './lib/waterfall.js'
+import { useCandidateData } from './useCandidateData.js'
 
 const AVERAGING = [1, 2, 4, 8, 16, 32, 64]
 
-async function fetchOr(url, message, read) {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error(message)
-  return read(r)
-}
-
 export default function Waterfall({ candidate }) {
-  const [header, setHeader] = useState(null)
-  const [headerError, setHeaderError] = useState(null)
-  const [payload, setPayload] = useState(null)
-  const [payloadError, setPayloadError] = useState(null)
+  const { header, payload, error: loadError } = useCandidateData(candidate)
   // single pixels are mostly noise; averaging channels makes the sweep visible
   const [chanPerRow, setChanPerRow] = useState(16)
   const [drawError, setDrawError] = useState(null)
   const canvas = useRef(null)
-
-  useEffect(() => {
-    fetchOr('/api/filterbank',
-      'Start the viewer with --filterbank <the input .fil file> to see waterfalls.',
-      r => r.json())
-      .then(setHeader, e => setHeaderError(e.message))
-  }, [])
-
-  useEffect(() => {
-    setPayload(null)
-    setPayloadError(null)
-    if (candidate.payload_mode !== 'inline') {
-      setPayloadError('This candidate\'s payload is not inline (claim check), so there is nothing to draw.')
-      return
-    }
-    fetchOr(`/api/candidates/${encodeURIComponent(candidate.message_id)}/payload`,
-      'Payload no longer held: the viewer keeps only the most recent candidates\' payloads.',
-      r => r.arrayBuffer())
-      .then(setPayload, e => setPayloadError(e.message))
-  }, [candidate.message_id, candidate.payload_mode])
 
   // the averaging actually used: the largest offered choice not above chanPerRow, so the
   // selected option always matches the image even when the file has fewer than 16 channels
@@ -70,7 +42,7 @@ export default function Waterfall({ candidate }) {
     }
   }, [image])
 
-  const error = headerError || payloadError || image?.error || drawError
+  const error = loadError || image?.error || drawError
   if (error) return <p className="warn">{error}</p>
   if (!image) return <p>Loading waterfall…</p>
 
