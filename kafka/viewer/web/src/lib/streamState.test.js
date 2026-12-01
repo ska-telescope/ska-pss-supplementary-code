@@ -166,6 +166,10 @@ describe('histogram', () => {
   it('puts everything in one bin when the range is a single value', () => {
     expect(histogram([5, 5], 5, 5, 3)).toEqual([{ x0: 5, x1: 5, count: 2 }])
   })
+
+  it('gives no bins for a reversed range', () => {
+    expect(histogram([1, 2], 4, 0, 3)).toEqual([])
+  })
 })
 
 describe('snrHistogram', () => {

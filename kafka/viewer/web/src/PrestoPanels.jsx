@@ -14,7 +14,7 @@ function Histogram({ bins, title, xName, logY }) {
       grid: GRID,
       xAxis: {
         type: 'category', name: xName, nameLocation: 'middle', nameGap: 22,
-        data: bins.map(b => b.x0.toFixed(b.x1 - b.x0 < 1 ? 1 : 0)),
+        data: bins.map(b => b.x0.toFixed(Number.isInteger(b.x1 - b.x0) ? 0 : 1)),
       },
       // a log axis cannot show 0, so empty bins are left blank
       yAxis: logY ? { type: 'log', min: 1 } : { type: 'value', minInterval: 1 },
@@ -25,7 +25,7 @@ function Histogram({ bins, title, xName, logY }) {
         },
       },
       series: [{ type: 'bar', barCategoryGap: 0, data: bins.map(b => (logY && b.count === 0 ? null : b.count)) }],
-    }, true)
+    })
   }, [bins, title, xName, logY])
   return <div ref={el} className="panel" />
 }

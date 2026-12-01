@@ -117,11 +117,11 @@ export function plotPoints(candidates) {
 }
 
 // Equal-width bins over [lo, hi]; a value equal to hi goes in the last bin, values outside
-// the range are left out. A zero-width range gives a single bin.
+// the range are left out. A zero-width range gives a single bin; a reversed or NaN range
+// gives no bins.
 export function histogram(values, lo, hi, nbins) {
-  if (!(hi > lo)) {
-    return [{ x0: lo, x1: hi, count: values.filter(v => v === lo).length }]
-  }
+  if (!(hi >= lo)) return []
+  if (hi === lo) return [{ x0: lo, x1: hi, count: values.filter(v => v === lo).length }]
   const width = (hi - lo) / nbins
   const bins = Array.from({ length: nbins }, (_, i) => ({ x0: lo + i * width, x1: lo + (i + 1) * width, count: 0 }))
   for (const v of values) {
@@ -135,13 +135,24 @@ function numbers(candidates, key) {
   return candidates.map(c => c[key]).filter(isNumber)
 }
 
+// [min, max] of a non-empty list of numbers, without spreading it into Math.min and Math.max
+function extent(values) {
+  let min = values[0]
+  let max = values[0]
+  for (const v of values) {
+    if (v < min) min = v
+    if (v > max) max = v
+  }
+  return [min, max]
+}
+
 // For the Live tab's number against S/N panel: from the filter minimum (or the lowest S/N
 // held, with no filter) to the highest.
 export function snrHistogram(candidates, minSnr, nbins = 40) {
   const snrs = numbers(candidates, 'snr')
   if (snrs.length === 0) return []
-  const hi = Math.max(...snrs)
-  const lo = minSnr > 0 ? minSnr : Math.min(...snrs)
+  const [min, hi] = extent(snrs)
+  const lo = minSnr > 0 ? minSnr : min
   return histogram(snrs, lo, hi, nbins)
 }
 
@@ -150,8 +161,9 @@ export function snrHistogram(candidates, minSnr, nbins = 40) {
 export function dmHistogram(candidates, maxBins = 200) {
   const dms = numbers(candidates, 'dm')
   if (dms.length === 0) return []
-  const lo = Math.floor(Math.min(...dms))
-  const span = Math.floor(Math.max(...dms)) + 1 - lo
+  const [min, max] = extent(dms)
+  const lo = Math.floor(min)
+  const span = Math.floor(max) + 1 - lo
   const width = Math.max(1, Math.ceil(span / maxBins))
   const nbins = Math.ceil(span / width)
   return histogram(dms, lo, lo + nbins * width, nbins)
