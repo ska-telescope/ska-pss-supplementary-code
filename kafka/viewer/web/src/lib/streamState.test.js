@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HISTORY_LIMIT, SNR_SCALE_MIN, TABLE_LIMIT, dmHistogram, filterBySnr, histogram, initialState, plotPoints, snrDmPoints, snrHistogram, streamReducer, tableView } from './streamState.js'
+import { HISTORY_LIMIT, SNR_SCALE_MIN, TABLE_LIMIT, dmHistogram, eventCurve, filterBySnr, histogram, initialState, plotPoints, snrDmPoints, snrHistogram, streamReducer, tableView } from './streamState.js'
 
 const c = (seq, extra = {}) => ({ seq, message_id: `m${seq}`, mjd: 61371.6, dm: 100, snr: 10, ...extra })
 const counters = { received: 1 }
@@ -228,5 +228,41 @@ describe('snrDmPoints', () => {
 
   it('floors the colour value at the scale minimum', () => {
     expect(snrDmPoints([c(1, { snr: 2 })])[0][2]).toBe(Math.log10(SNR_SCALE_MIN))
+  })
+})
+
+describe('eventCurve', () => {
+  const t0 = 61375.6
+  const at = (seq, dtSeconds, extra) => c(seq, { mjd: t0 + dtSeconds / 86400, ...extra })
+
+  it('keeps candidates within the window either side of the selected one', () => {
+    const sel = at(1, 0, { dm: 100, snr: 200 })
+    const list = [sel, at(2, 0.049, { dm: 90 }), at(3, -0.049, { dm: 110 }), at(4, 0.051, { dm: 50 })]
+    const { points, count } = eventCurve(list, sel, 0.05)
+    expect(points.map(p => p.dm)).toEqual([90, 100, 110])
+    expect(count).toBe(3)
+  })
+
+  it('keeps the highest S/N per DM and counts what was merged', () => {
+    const sel = at(1, 0, { dm: 100, snr: 50, width: 1 })
+    const list = [sel, at(2, 0.001, { dm: 100, snr: 80, width: 4 }), at(3, 0.002, { dm: 100, snr: 60, width: 2 })]
+    expect(eventCurve(list, sel, 0.05).points).toEqual([
+      { dm: 100, snr: 80, width: 4, message_id: 'm2', merged: 3 },
+    ])
+  })
+
+  it('reports a non-numeric width as null so no string reaches the tooltip', () => {
+    const sel = at(1, 0, { width: 'wide' })
+    expect(eventCurve([sel], sel, 0.05).points[0].width).toBeNull()
+  })
+
+  it('skips candidates without numeric mjd, dm or snr', () => {
+    const sel = at(1, 0)
+    const list = [sel, at(2, 0, { dm: 'x' }), at(3, 0, { snr: null }), c(4, { mjd: 'x' })]
+    expect(eventCurve(list, sel, 0.05).count).toBe(1)
+  })
+
+  it('is empty when the selected candidate has no numeric mjd', () => {
+    expect(eventCurve([c(1)], c(1, { mjd: null }), 0.05)).toEqual({ points: [], count: 0 })
   })
 })
