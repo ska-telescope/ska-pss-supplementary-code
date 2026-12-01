@@ -1,26 +1,11 @@
-import * as echarts from 'echarts'
-import { useEffect, useMemo, useRef } from 'react'
-import { SNR_SCALE_MAX, SNR_SCALE_MIN, plotPoints } from './lib/streamState.js'
-
-// viridis without its darkest stop, so faint candidates still show on a dark background
-const VIRIDIS = ['#3b528b', '#21918c', '#5ec962', '#fde725']
+import { useEffect, useMemo } from 'react'
+import { SNR_SCALE_MAX, SNR_SCALE_MIN, VIRIDIS, plotPoints } from './lib/streamState.js'
+import { useEcharts } from './useEcharts.js'
 
 export default function DmTimePlot({ candidates, onSelect }) {
-  const el = useRef(null)
-  const chart = useRef(null)
+  const [el, chart] = useEcharts()
   const points = useMemo(() => plotPoints(candidates), [candidates])
   const byId = useMemo(() => new Map(candidates.map(c => [c.message_id, c])), [candidates])
-
-  useEffect(() => {
-    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
-    chart.current = echarts.init(el.current, dark ? 'dark' : undefined)
-    const resize = () => chart.current.resize()
-    window.addEventListener('resize', resize)
-    return () => {
-      window.removeEventListener('resize', resize)
-      chart.current.dispose()
-    }
-  }, [])
 
   useEffect(() => {
     chart.current.off('click')

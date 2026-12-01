@@ -99,6 +99,9 @@ export function tableView(candidates, { sortKey = 'seq', sortDir = 'desc', page 
 export const SNR_SCALE_MIN = 6
 export const SNR_SCALE_MAX = 300
 
+// viridis without its darkest stop, so faint candidates still show on a dark background
+export const VIRIDIS = ['#3b528b', '#21918c', '#5ec962', '#fde725']
+
 // [seconds since the earliest candidate, dm, snr, message_id, log10 snr for the colour scale]
 // for each plottable candidate. Only real numbers get through: the plot's tooltip is HTML,
 // so a string here would be markup.
