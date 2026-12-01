@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HISTORY_LIMIT, SNR_SCALE_MIN, TABLE_LIMIT, filterBySnr, initialState, plotPoints, streamReducer, tableView } from './streamState.js'
+import { HISTORY_LIMIT, SNR_SCALE_MIN, TABLE_LIMIT, dmHistogram, filterBySnr, histogram, initialState, plotPoints, snrDmPoints, snrHistogram, streamReducer, tableView } from './streamState.js'
 
 const c = (seq, extra = {}) => ({ seq, message_id: `m${seq}`, mjd: 61371.6, dm: 100, snr: 10, ...extra })
 const counters = { received: 1 }
@@ -148,5 +148,81 @@ describe('plotPoints', () => {
 
   it('is empty with nothing to plot', () => {
     expect(plotPoints([])).toEqual([])
+  })
+})
+
+describe('histogram', () => {
+  it('counts values into equal bins, the top edge going in the last bin', () => {
+    expect(histogram([0, 1, 2, 3, 4], 0, 4, 2)).toEqual([
+      { x0: 0, x1: 2, count: 2 },
+      { x0: 2, x1: 4, count: 3 },
+    ])
+  })
+
+  it('ignores values outside the range', () => {
+    expect(histogram([-1, 1, 5], 0, 4, 1)).toEqual([{ x0: 0, x1: 4, count: 1 }])
+  })
+
+  it('puts everything in one bin when the range is a single value', () => {
+    expect(histogram([5, 5], 5, 5, 3)).toEqual([{ x0: 5, x1: 5, count: 2 }])
+  })
+})
+
+describe('snrHistogram', () => {
+  const list = [c(1, { snr: 8 }), c(2, { snr: 10 }), c(3, { snr: 12 }), c(4, { snr: 'x' })]
+
+  it('runs from the lowest to the highest numeric S/N with no filter', () => {
+    const h = snrHistogram(list, 0, 2)
+    expect(h.map(b => [b.x0, b.x1, b.count])).toEqual([[8, 10, 1], [10, 12, 2]])
+  })
+
+  it('starts at the filter minimum when one is set', () => {
+    expect(snrHistogram(list, 6, 3)[0].x0).toBe(6)
+  })
+
+  it('is empty with nothing numeric', () => {
+    expect(snrHistogram([c(1, { snr: null })], 0)).toEqual([])
+  })
+})
+
+describe('dmHistogram', () => {
+  const list = [0, 0.5, 1, 149].map((dm, i) => c(i, { dm }))
+
+  it('uses one bin per unit DM from the floor of the lowest DM', () => {
+    const h = dmHistogram(list)
+    expect(h).toHaveLength(150)
+    expect(h[0]).toEqual({ x0: 0, x1: 1, count: 2 })
+    expect(h[1].count).toBe(1)
+    expect(h[149]).toEqual({ x0: 149, x1: 150, count: 1 })
+  })
+
+  it('widens the bins to stay within maxBins', () => {
+    const h = dmHistogram(list, 50)
+    expect(h).toHaveLength(50)
+    expect(h[0]).toEqual({ x0: 0, x1: 3, count: 3 })
+    expect(h[49]).toEqual({ x0: 147, x1: 150, count: 1 })
+  })
+
+  it('is empty with nothing numeric', () => {
+    expect(dmHistogram([c(1, { dm: 'x' })])).toEqual([])
+  })
+})
+
+describe('snrDmPoints', () => {
+  it('gives [dm, snr, log10 snr, id] with the brightest last, skipping non-numbers', () => {
+    const pts = snrDmPoints([
+      c(1, { dm: 10, snr: 50 }),
+      c(2, { dm: 20, snr: 9 }),
+      c(3, { dm: 'x', snr: 99 }),
+      c(4, { dm: 30, snr: null }),
+    ])
+    expect(pts).toEqual([
+      [20, 9, Math.log10(9), 'm2'],
+      [10, 50, Math.log10(50), 'm1'],
+    ])
+  })
+
+  it('floors the colour value at the scale minimum', () => {
+    expect(snrDmPoints([c(1, { snr: 2 })])[0][2]).toBe(Math.log10(SNR_SCALE_MIN))
   })
 })

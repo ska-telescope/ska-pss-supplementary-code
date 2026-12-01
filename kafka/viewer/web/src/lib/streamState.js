@@ -115,3 +115,53 @@ export function plotPoints(candidates) {
     return [(c.mjd - t0) * 86400, c.dm, snr, c.message_id, Math.log10(Math.max(snr, SNR_SCALE_MIN))]
   })
 }
+
+// Equal-width bins over [lo, hi]; a value equal to hi goes in the last bin, values outside
+// the range are left out. A zero-width range gives a single bin.
+export function histogram(values, lo, hi, nbins) {
+  if (!(hi > lo)) {
+    return [{ x0: lo, x1: hi, count: values.filter(v => v === lo).length }]
+  }
+  const width = (hi - lo) / nbins
+  const bins = Array.from({ length: nbins }, (_, i) => ({ x0: lo + i * width, x1: lo + (i + 1) * width, count: 0 }))
+  for (const v of values) {
+    if (v < lo || v > hi) continue
+    bins[Math.min(nbins - 1, Math.floor((v - lo) / width))].count++
+  }
+  return bins
+}
+
+function numbers(candidates, key) {
+  return candidates.map(c => c[key]).filter(isNumber)
+}
+
+// For the Live tab's number against S/N panel: from the filter minimum (or the lowest S/N
+// held, with no filter) to the highest.
+export function snrHistogram(candidates, minSnr, nbins = 40) {
+  const snrs = numbers(candidates, 'snr')
+  if (snrs.length === 0) return []
+  const hi = Math.max(...snrs)
+  const lo = minSnr > 0 ? minSnr : Math.min(...snrs)
+  return histogram(snrs, lo, hi, nbins)
+}
+
+// For the Live tab's number against DM panel: one bin per unit DM, matching cheetah's DM
+// step, widened only when the range would need more than maxBins.
+export function dmHistogram(candidates, maxBins = 200) {
+  const dms = numbers(candidates, 'dm')
+  if (dms.length === 0) return []
+  const lo = Math.floor(Math.min(...dms))
+  const span = Math.floor(Math.max(...dms)) + 1 - lo
+  const width = Math.max(1, Math.ceil(span / maxBins))
+  const nbins = Math.ceil(span / width)
+  return histogram(dms, lo, lo + nbins * width, nbins)
+}
+
+// [dm, snr, log10 snr for the colour scale, message_id] for the S/N against DM panel,
+// faintest first so the brightest are drawn on top.
+export function snrDmPoints(candidates) {
+  return candidates
+    .filter(c => isNumber(c.dm) && isNumber(c.snr))
+    .sort((a, b) => a.snr - b.snr)
+    .map(c => [c.dm, c.snr, Math.log10(Math.max(c.snr, SNR_SCALE_MIN)), c.message_id])
+}
