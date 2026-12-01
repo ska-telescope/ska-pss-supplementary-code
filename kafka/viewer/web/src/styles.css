@@ -78,3 +78,8 @@ dd { margin: 0; word-break: break-all; }
 .filter-bar .filter { margin: 0; }
 .chip { border: 1px solid var(--highlight); color: var(--highlight); background: none; cursor: pointer;
   font: inherit; border-radius: 10px; padding: 1px 8px; font-variant-numeric: tabular-nums; }
+.bowtie { padding-top: 12px; }
+.bowtie h2 { font-size: 15px; }
+/* min-width: 0 so the canvas can shrink with the window inside the flex row */
+.bowtie-canvas { position: relative; flex: 1; display: flex; min-width: 0; }
+.dm-marker { position: absolute; left: 0; right: 0; border-top: 1px dashed #ffffff; pointer-events: none; }

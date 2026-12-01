@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import BowTie from './BowTie.jsx'
 import CandidateTab from './CandidateTab.jsx'
 import LiveTab from './LiveTab.jsx'
 import { useCandidateStream } from './useCandidateStream.js'
@@ -36,11 +37,24 @@ export default function App() {
           >
             Candidate
           </button>
+          <button
+            className={tab === 'bowtie' ? 'active' : ''}
+            onClick={() => setTab('bowtie')}
+            disabled={!selected}
+          >
+            Bow tie
+          </button>
         </nav>
       </header>
-      {tab === 'live'
-        ? <LiveTab state={state} view={view} onView={setView} onClear={clear} onSelect={select} />
-        : <CandidateTab candidate={selected} candidates={state.candidates} onSelect={select} />}
+      {tab === 'live' && <LiveTab state={state} view={view} onView={setView} onClear={clear} onSelect={select} />}
+      {tab === 'candidate' && <CandidateTab candidate={selected} candidates={state.candidates} onSelect={select} />}
+      {tab === 'bowtie' && (
+        <main className="bowtie">
+          {selected
+            ? <><h2>Bow tie for candidate {selected.seq}</h2><BowTie key={selected.message_id} candidate={selected} /></>
+            : <p>No candidate selected.</p>}
+        </main>
+      )}
     </div>
   )
 }
