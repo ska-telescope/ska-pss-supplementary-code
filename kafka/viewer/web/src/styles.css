@@ -69,3 +69,6 @@ dd { margin: 0; word-break: break-all; }
 .panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 8px; }
 @media (max-width: 800px) { .panels { grid-template-columns: 1fr; } }
 .panel { width: 100%; min-width: 0; height: 160px; }
+/* grid items default to min-width: auto, which would stop the chart shrinking with the column */
+.candidate > section { min-width: 0; }
+.event-curve-plot { width: 100%; min-width: 0; height: 260px; }

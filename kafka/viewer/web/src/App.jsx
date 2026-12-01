@@ -34,7 +34,7 @@ export default function App() {
       </header>
       {tab === 'live'
         ? <LiveTab state={state} view={view} onView={setView} onClear={() => dispatch({ type: 'clear' })} onSelect={select} />
-        : <CandidateTab candidate={selected} />}
+        : <CandidateTab candidate={selected} candidates={state.candidates} onSelect={select} />}
     </div>
   )
 }
