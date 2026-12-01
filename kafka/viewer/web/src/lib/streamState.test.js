@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HISTORY_LIMIT, SNR_SCALE_MIN, TABLE_LIMIT, binOverlaps, dmHistogram, eventCurve, filterByBins, filterBySnr, histogram, initialState, plotPoints, snrDmPoints, snrHistogram, streamReducer, tableView, toggleBin } from './streamState.js'
+import { HISTORY_LIMIT, SNR_SCALE_MIN, TABLE_LIMIT, binOverlaps, dmHistogram, eventCurve, filterByBins, filterBySnr, histogram, initialState, plotPoints, sendTimePoints, snrDmPoints, snrHistogram, streamReducer, tableView, toggleBin } from './streamState.js'
 
 const c = (seq, extra = {}) => ({ seq, message_id: `m${seq}`, mjd: 61371.6, dm: 100, snr: 10, ...extra })
 const counters = { received: 1 }
@@ -348,5 +348,31 @@ describe('binOverlaps', () => {
     expect(binOverlaps({ x0: 5, x1: 5 }, chosen)).toBe(true)
     expect(binOverlaps({ x0: 5, x1: 6.5 }, chosen)).toBe(true)
     expect(binOverlaps({ x0: 3.5, x1: 5 }, chosen)).toBe(false)
+  })
+})
+
+describe('sendTimePoints', () => {
+  // timestamp_utc is the producer's send time in Unix epoch milliseconds, as in the contract
+  const T = 1_796_000_000_000
+  it('gives [seconds since the first send, mjd, snr, id, log10 snr], skipping unusable ones', () => {
+    const pts = sendTimePoints([
+      c(1, { timestamp_utc: T + 1500, mjd: 61375.6, snr: 20 }),
+      c(2, { timestamp_utc: T, mjd: 61375.5, snr: 2 }),
+      c(3, { timestamp_utc: 'not a time', mjd: 61375.7 }),
+      c(4, { timestamp_utc: T + 2000, mjd: 'x' }),
+      c(5, { mjd: 61375.8 }),
+    ])
+    expect(pts).toEqual([
+      [1.5, 61375.6, 20, 'm1', Math.log10(20)],
+      [0, 61375.5, 2, 'm2', Math.log10(SNR_SCALE_MIN)],
+    ])
+  })
+
+  it('plots a non-numeric snr as 0', () => {
+    expect(sendTimePoints([c(1, { timestamp_utc: T, snr: null })])[0][2]).toBe(0)
+  })
+
+  it('is empty with nothing usable', () => {
+    expect(sendTimePoints([c(1)])).toEqual([])
   })
 })

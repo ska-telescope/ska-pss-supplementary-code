@@ -234,3 +234,21 @@ export function binOverlaps(bar, chosen) {
   const aboveBottom = bar.x1 > chosen.x0 || bar.x0 === chosen.x0
   return belowTop && aboveBottom
 }
+
+// [seconds since the earliest send, mjd, snr, message_id, log10 snr for the colour scale]
+// for each candidate with a numeric timestamp_utc (Unix epoch milliseconds, per the contract)
+// and a numeric mjd. Send time comes from the producer, so it is meaningful even when the
+// viewer replays the topic all at once.
+export function sendTimePoints(candidates) {
+  const usable = []
+  let t0 = Infinity
+  for (const c of candidates) {
+    if (!isNumber(c.timestamp_utc) || !isNumber(c.mjd)) continue
+    usable.push(c)
+    if (c.timestamp_utc < t0) t0 = c.timestamp_utc
+  }
+  return usable.map(c => {
+    const snr = isNumber(c.snr) ? c.snr : 0
+    return [(c.timestamp_utc - t0) / 1000, c.mjd, snr, c.message_id, Math.log10(Math.max(snr, SNR_SCALE_MIN))]
+  })
+}

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import CandidateTable from './CandidateTable.jsx'
 import DmTimePlot from './DmTimePlot.jsx'
 import PrestoPanels from './PrestoPanels.jsx'
+import SendTimePlot from './SendTimePlot.jsx'
 import StatusBar from './StatusBar.jsx'
 import { filterByBins, filterBySnr, tableView } from './lib/streamState.js'
 
@@ -52,6 +53,7 @@ export default function LiveTab({ state, view, onView, onClear, onSelect }) {
       </div>
       <PrestoPanels candidates={shown} view={view} onView={onView} onSelect={onSelect} />
       <DmTimePlot candidates={binned} onSelect={onSelect} />
+      <SendTimePlot candidates={binned} onSelect={onSelect} />
       <p className="hint">
         Click a histogram bar to filter the plot and table to it. Click a point or a row to open the
         candidate. Click a column heading to sort.
