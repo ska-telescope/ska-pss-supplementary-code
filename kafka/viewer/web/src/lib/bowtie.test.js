@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bowtie, channelFrequencies, delaySamples, trialDms } from './bowtie.js'
+import { binColumns, bowtie, channelFrequencies, delaySamples, shadePartial, trialDms } from './bowtie.js'
 
 const two = { nchans: 2, fch1: 1200, foff: -300, tsamp: 0.001, nbits: 32 }
 
@@ -70,5 +70,35 @@ describe('bowtie', () => {
     // neighbouring trials can round to the same delays, so allow two steps
     expect(Math.abs(g.dms[Math.floor(best / g.cols)] - 20)).toBeLessThanOrEqual(2 * step)
     expect(best % g.cols).toBe(t0)
+  })
+})
+
+describe('binColumns', () => {
+  const grid = {
+    rows: 1, cols: 5, dms: [7],
+    values: Float32Array.from([1, 3, 5, 7, 9]),
+    coverage: Float32Array.from([1, 1, 1, 0.5, 1]),
+  }
+
+  it('averages values and keeps the lowest coverage, dropping leftover columns', () => {
+    const b = binColumns(grid, 2)
+    expect(b.cols).toBe(2)
+    expect(Array.from(b.values)).toEqual([2, 6])
+    expect(Array.from(b.coverage)).toEqual([1, 0.5])
+    expect(b.dms).toEqual([7])
+  })
+
+  it('returns the grid unchanged for a bin of 1', () => {
+    expect(binColumns(grid, 1)).toBe(grid)
+  })
+})
+
+describe('shadePartial', () => {
+  it('leaves fully covered pixels alone and greys partly covered ones', () => {
+    const rgba = Uint8ClampedArray.from([0, 0, 0, 255, 0, 0, 0, 255])
+    const out = shadePartial(rgba, Float32Array.from([1, 0.5]))
+    expect(Array.from(out.slice(0, 4))).toEqual([0, 0, 0, 255])
+    expect(Array.from(out.slice(4, 8))).toEqual([64, 64, 64, 255])
+    expect(Array.from(rgba.slice(4, 8))).toEqual([0, 0, 0, 255]) // input untouched
   })
 })

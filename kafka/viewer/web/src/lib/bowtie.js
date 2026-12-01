@@ -67,3 +67,37 @@ export function bowtie(samples, header, nsamples, dms) {
   }
   return { rows, cols, values, coverage, dms }
 }
+
+// Average n adjacent time columns, to smooth across the pulse width. Coverage keeps the
+// lowest of the columns merged, so shading never hides a gap. Leftover columns are dropped.
+export function binColumns(grid, n) {
+  if (n <= 1) return grid
+  const cols = Math.floor(grid.cols / n)
+  const values = new Float32Array(grid.rows * cols)
+  const coverage = new Float32Array(grid.rows * cols)
+  for (let r = 0; r < grid.rows; r++) {
+    for (let t = 0; t < cols; t++) {
+      let sum = 0
+      let low = 1
+      for (let k = 0; k < n; k++) {
+        const i = r * grid.cols + t * n + k
+        sum += grid.values[i]
+        low = Math.min(low, grid.coverage[i])
+      }
+      values[r * cols + t] = sum / n
+      coverage[r * cols + t] = low
+    }
+  }
+  return { rows: grid.rows, cols, values, coverage, dms: grid.dms }
+}
+
+// Mix partly covered pixels half way to mid grey, so DMs and times where only part of the
+// band was inside the payload stand out.
+export function shadePartial(rgba, coverage) {
+  const out = Uint8ClampedArray.from(rgba)
+  for (let i = 0; i < coverage.length; i++) {
+    if (coverage[i] >= 1) continue
+    for (let k = 0; k < 3; k++) out[4 * i + k] = (out[4 * i + k] + 128) / 2
+  }
+  return out
+}
