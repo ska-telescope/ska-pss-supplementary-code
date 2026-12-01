@@ -93,40 +93,65 @@ function normalisedChannels(samples, nchans, nsamples) {
 
 // Sum each channel at its delay for every trial DM and output time, divided by
 // sqrt(channels used) so values read as approximate S/N and partly covered pixels stay
-// comparable. Time is measured from arrival at the top of the band.
+// comparable. Output time t is the arrival at the top of the band, in samples from the
+// start of the payload. It runs from tMin = -(largest delay) so that, at trial DMs above
+// the pulse's own, the part of the sweep that lands before the payload starts is kept.
+// Channel c counts at time t only while t + delay is inside the payload.
 export function bowtie(samples, header, nsamples, dms) {
   const { nchans } = header
   const freqs = channelFrequencies(header)
   const x = normalisedChannels(samples, nchans, nsamples)
+  const allDelays = dms.map(dm => delaySamples(freqs, dm, header.tsamp))
+  let maxDelay = 0
+  for (const delays of allDelays) for (const d of delays) maxDelay = Math.max(maxDelay, d)
   const rows = dms.length
-  const cols = nsamples
+  const cols = nsamples + maxDelay
   const values = new Float32Array(rows * cols)
   const coverage = new Float32Array(rows * cols)
-  const counts = new Int32Array(nsamples)
+  // change in channels used at each column: +1 where a channel's window opens, -1 after
+  const steps = new Int32Array(cols + 1)
   for (let r = 0; r < rows; r++) {
-    const delays = delaySamples(freqs, dms[r], header.tsamp)
+    const delays = allDelays[r]
     const row = r * cols
-    counts.fill(0)
-    // add each channel's contiguous slice from its delay onwards; delays are never
-    // negative, so a channel only ever runs off the end of the payload
+    steps.fill(0)
+    // channel c covers output times -d to nsamples - 1 - d, a contiguous run of columns
+    // starting at maxDelay - d, so its whole slice adds in one pass
     for (let c = 0; c < nchans; c++) {
-      const d = delays[c]
-      if (d >= nsamples) continue
-      counts[d]++
-      const src = c * nsamples + d
-      const len = nsamples - d
-      for (let k = 0; k < len; k++) values[row + k] += x[src + k]
+      const start = maxDelay - delays[c]
+      steps[start]++
+      steps[start + nsamples]--
+      const dst = row + start
+      const src = c * nsamples
+      for (let k = 0; k < nsamples; k++) values[dst + k] += x[src + k]
     }
-    // channels used at time t are those with delay < nsamples - t: walk t downwards and
-    // add the channels whose delay has just come into range
     let used = 0
-    for (let t = cols - 1; t >= 0; t--) {
-      used += counts[nsamples - 1 - t]
-      values[row + t] = used ? values[row + t] / Math.sqrt(used) : 0
-      coverage[row + t] = used / nchans
+    for (let j = 0; j < cols; j++) {
+      used += steps[j]
+      values[row + j] = used ? values[row + j] / Math.sqrt(used) : 0
+      coverage[row + j] = used / nchans
     }
   }
-  return { rows, cols, values, coverage, dms }
+  return { rows, cols, values, coverage, dms, tMin: -maxDelay }
+}
+
+// Crop or pad the grid to a window centred on the brightest column of the given row (the
+// candidate's DM), half width the larger distance from that column to either edge.
+// Padding has value 0 and coverage 0. tMin becomes the time of column 0 relative to the
+// peak, in samples, so the peak is at time 0 on the centre column.
+export function centreWindow(grid, row) {
+  let peak = 0
+  const base = row * grid.cols
+  for (let j = 1; j < grid.cols; j++) if (grid.values[base + j] > grid.values[base + peak]) peak = j
+  const half = Math.max(peak, grid.cols - 1 - peak)
+  const cols = 2 * half + 1
+  const shift = half - peak // new column = old column + shift
+  const values = new Float32Array(grid.rows * cols)
+  const coverage = new Float32Array(grid.rows * cols)
+  for (let r = 0; r < grid.rows; r++) {
+    values.set(grid.values.subarray(r * grid.cols, (r + 1) * grid.cols), r * cols + shift)
+    coverage.set(grid.coverage.subarray(r * grid.cols, (r + 1) * grid.cols), r * cols + shift)
+  }
+  return { ...grid, cols, values, coverage, tMin: -half }
 }
 
 // Average n adjacent time columns, to smooth across the pulse width. Coverage keeps the
@@ -149,16 +174,17 @@ export function binColumns(grid, n) {
       coverage[r * cols + t] = low
     }
   }
-  return { rows: grid.rows, cols, values, coverage, dms: grid.dms }
+  return { ...grid, cols, values, coverage }
 }
 
 // Mix partly covered pixels half way to mid grey, so DMs and times where only part of the
-// band was inside the payload stand out.
+// band was inside the payload stand out. Uncovered pixels are plain mid grey.
 export function shadePartial(rgba, coverage) {
   const out = Uint8ClampedArray.from(rgba)
   for (let i = 0; i < coverage.length; i++) {
     if (coverage[i] >= 1) continue
-    for (let k = 0; k < 3; k++) out[4 * i + k] = (out[4 * i + k] + 128) / 2
+    // nothing was summed at all (padding or no channel inside the payload): plain grey
+    for (let k = 0; k < 3; k++) out[4 * i + k] = coverage[i] > 0 ? (out[4 * i + k] + 128) / 2 : 128
   }
   return out
 }

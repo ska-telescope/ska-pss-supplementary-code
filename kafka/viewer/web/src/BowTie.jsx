@@ -1,9 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { binColumns, bowtie, shadePartial, trialDms } from './lib/bowtie.js'
+import { binColumns, bowtie, centreWindow, shadePartial, trialDms } from './lib/bowtie.js'
 import { readSamples, sampleCount, toRgba } from './lib/waterfall.js'
 import { useCandidateData } from './useCandidateData.js'
 
 const BINNING = [1, 2, 4, 8, 16]
+
+// The row to centre the image on: the trial DM closest to the candidate's, or the middle
+// row when the candidate has no numeric DM.
+function candidateRow(dms, dm) {
+  if (typeof dm !== 'number') return Math.floor(dms.length / 2)
+  let best = 0
+  dms.forEach((v, i) => { if (Math.abs(v - dm) < Math.abs(dms[best] - dm)) best = i })
+  return best
+}
+
+// a time in ms with an explicit sign, so times before the pulse read as negative
+const signed = (ms, digits) => (ms > 0 ? '+' : '') + ms.toFixed(digits)
 
 export default function BowTie({ candidate }) {
   const { header, payload, error: loadError } = useCandidateData(candidate)
@@ -24,7 +36,10 @@ export default function BowTie({ candidate }) {
       try {
         const nsamples = sampleCount(payload.byteLength, header)
         const samples = readSamples(payload, header)
-        setFull({ grid: bowtie(samples, header, nsamples, trialDms(candidate.dm)) })
+        const dms = trialDms(candidate.dm)
+        // cheetah's cutout puts the pulse some way in, so centre on it rather than on the
+        // start of the payload
+        setFull({ grid: centreWindow(bowtie(samples, header, nsamples, dms), candidateRow(dms, candidate.dm)) })
       } catch (e) {
         setFull({ error: e.message })
       }
@@ -58,8 +73,11 @@ export default function BowTie({ candidate }) {
 
   const { grid } = image
   const dmTop = grid.dms[0]
-  const colMs = binning * header.tsamp * 1000
-  const durationMs = grid.cols * colMs
+  // grid.tMin is the time of column 0 relative to the pulse, in samples; column j of the
+  // binned grid spans samples tMin + j * binning onwards
+  const tsampMs = header.tsamp * 1000
+  const firstMs = grid.tMin * tsampMs
+  const lastMs = (grid.tMin + grid.cols * binning - 1) * tsampMs
   // the candidate's own DM as a dashed line through the centre of its row (the middle row,
   // as trialDms places it); rows run linearly from dmTop down to 0
   let markerTop = null
@@ -75,7 +93,7 @@ export default function BowTie({ candidate }) {
     const row = Math.floor((offsetY / e.currentTarget.clientHeight) * grid.rows)
     if (col < 0 || col >= grid.cols || row < 0 || row >= grid.rows) return setHover(null)
     const i = row * grid.cols + col
-    setHover({ dm: grid.dms[row], tMs: (col + 0.5) * colMs, value: grid.values[i], coverage: grid.coverage[i] })
+    setHover({ dm: grid.dms[row], tMs: (grid.tMin + col * binning + (binning - 1) / 2) * tsampMs, value: grid.values[i], coverage: grid.coverage[i] })
   }
 
   return (
@@ -98,17 +116,16 @@ export default function BowTie({ candidate }) {
         </div>
       </div>
       <div className="time-axis">
-        <span>0 ms</span>
-        <span>time from arrival at the top of the band</span>
-        <span>{durationMs.toFixed(0)} ms</span>
+        <span>{signed(firstMs, 0)} ms</span>
+        <span>0 ms (pulse), time of arrival at the top of the band</span>
+        <span>{signed(lastMs, 0)} ms</span>
       </div>
       <p className="hint">
         {hover
-          ? `DM ${hover.dm.toFixed(1)}, t ${hover.tMs.toFixed(1)} ms, S/N ${hover.value.toFixed(1)}, ` +
+          ? `DM ${hover.dm.toFixed(1)}, t ${signed(hover.tMs, 1)} ms, S/N ${hover.value.toFixed(1)}, ` +
             `${(hover.coverage * 100).toFixed(0)}% of channels`
-          : 'Grey: the payload is shorter than the dispersion sweep at that DM and time, so only part of ' +
-            'the band is summed. ' +
-            'Dashed line: the candidate\'s DM.'}
+          : 'Centred on the pulse. Grey: part or all of the band falls outside the payload at that DM ' +
+            'and time, so only part of the band is summed. Dashed line: the candidate\'s DM.'}
       </p>
     </div>
   )

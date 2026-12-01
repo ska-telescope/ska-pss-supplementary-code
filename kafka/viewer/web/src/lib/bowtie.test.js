@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { binColumns, bowtie, channelFrequencies, delaySamples, shadePartial, trialDms } from './bowtie.js'
+import { binColumns, bowtie, centreWindow, channelFrequencies, delaySamples, shadePartial, trialDms } from './bowtie.js'
 
 const two = { nchans: 2, fch1: 1200, foff: -300, tsamp: 0.001, nbits: 32 }
 
@@ -82,11 +82,37 @@ describe('bowtie', () => {
   it('records the fraction of channels inside the payload', () => {
     const samples = new Float32Array(2 * 10)
     const g = bowtie(samples, two, 10, [2])
-    // channel 1 is delayed 4 samples: in range up to t = 5, off the end from t = 6
-    expect(g.coverage[5]).toBe(1)
-    expect(g.coverage[6]).toBe(0.5)
+    // channel 1 is delayed 4 samples, so output times run from -4; it is inside the
+    // payload for t = -4 to 5, channel 0 for t = 0 to 9
+    expect(g.tMin).toBe(-4)
+    expect(g.cols).toBe(14)
     expect(g.rows).toBe(1)
-    expect(g.cols).toBe(10)
+    const at = t => g.coverage[t - g.tMin]
+    expect(at(-4)).toBe(0.5)
+    expect(at(-1)).toBe(0.5)
+    expect(at(0)).toBe(1)
+    expect(at(5)).toBe(1)
+    expect(at(6)).toBe(0.5)
+    expect(at(9)).toBe(0.5)
+  })
+
+  it('puts the pulse at earlier output times for trial DMs above its own', () => {
+    const header = { nchans: 64, fch1: 1200, foff: -4.8, tsamp: 0.001, nbits: 32 }
+    const nsamples = 120
+    const t0 = 10
+    const freqs = channelFrequencies(header)
+    const samples = new Float32Array(header.nchans * nsamples)
+    const d20 = delaySamples(freqs, 20, header.tsamp)
+    for (let ch = 0; ch < header.nchans; ch++) samples[(t0 + d20[ch]) * header.nchans + ch] = 100
+
+    // at DM 40 channel c sees the pulse at t = t0 + d20[c] - d40[c], negative low in the band
+    const d40 = delaySamples(freqs, 40, header.tsamp)
+    const expected = new Set(Array.from(d40, (d, ch) => t0 + d20[ch] - d))
+    expect(Math.min(...expected)).toBeLessThan(0)
+    const g = bowtie(samples, header, nsamples, [40])
+    const lit = new Set()
+    g.values.forEach((v, j) => { if (v > 0) lit.add(j + g.tMin) })
+    expect([...lit].sort((a, b) => a - b)).toEqual([...expected].sort((a, b) => a - b))
   })
 
   it('subtracts each channel median so a constant offset vanishes', () => {
@@ -110,7 +136,7 @@ describe('bowtie', () => {
     const step = dms[0] / (dms.length - 1)
     // neighbouring trials can round to the same delays, so allow two steps
     expect(Math.abs(g.dms[Math.floor(best / g.cols)] - 20)).toBeLessThanOrEqual(2 * step)
-    expect(best % g.cols).toBe(t0)
+    expect((best % g.cols) + g.tMin).toBe(t0)
   })
 })
 
@@ -129,6 +155,10 @@ describe('binColumns', () => {
     expect(b.dms).toEqual([7])
   })
 
+  it('keeps the time of the first column', () => {
+    expect(binColumns({ ...grid, tMin: -3 }, 2).tMin).toBe(-3)
+  })
+
   it('returns the grid unchanged for a bin of 1', () => {
     expect(binColumns(grid, 1)).toBe(grid)
   })
@@ -141,5 +171,39 @@ describe('shadePartial', () => {
     expect(Array.from(out.slice(0, 4))).toEqual([0, 0, 0, 255])
     expect(Array.from(out.slice(4, 8))).toEqual([64, 64, 64, 255])
     expect(Array.from(rgba.slice(4, 8))).toEqual([0, 0, 0, 255]) // input untouched
+  })
+
+  it('paints pixels with no coverage plain mid grey', () => {
+    const out = shadePartial(Uint8ClampedArray.from([200, 10, 90, 255]), Float32Array.from([0]))
+    expect(Array.from(out)).toEqual([128, 128, 128, 255])
+  })
+})
+
+describe('centreWindow', () => {
+  // two rows of five columns; row 1 peaks at column 1
+  const grid = {
+    rows: 2, cols: 5, dms: [10, 5], tMin: -2,
+    values: Float32Array.from([1, 2, 3, 4, 5, 0, 9, 1, 2, 3]),
+    coverage: Float32Array.from([1, 1, 1, 1, 0.5, 1, 1, 1, 1, 1]),
+  }
+
+  it('pads symmetrically about the peak so it lands on the centre column', () => {
+    const w = centreWindow(grid, 1)
+    // the far edge is 3 columns from the peak, so the window is 7 wide with 2 columns of padding
+    expect(w.cols).toBe(7)
+    expect(w.tMin).toBe(-3)
+    expect(Array.from(w.values)).toEqual([0, 0, 1, 2, 3, 4, 5, 0, 0, 0, 9, 1, 2, 3])
+    expect(Array.from(w.coverage)).toEqual([0, 0, 1, 1, 1, 1, 0.5, 0, 0, 1, 1, 1, 1, 1])
+    expect(w.values[1 * w.cols + 3]).toBe(9)
+    expect(w.dms).toEqual([10, 5])
+    expect(w.rows).toBe(2)
+  })
+
+  it('pads on the right when the peak is near the end', () => {
+    const w = centreWindow({ ...grid, values: Float32Array.from([0, 0, 0, 0, 0, 1, 2, 3, 9, 4]) }, 1)
+    expect(w.cols).toBe(7)
+    expect(Array.from(w.values.slice(7))).toEqual([1, 2, 3, 9, 4, 0, 0])
+    expect(Array.from(w.coverage.slice(7))).toEqual([1, 1, 1, 1, 1, 0, 0])
+    expect(w.tMin).toBe(-3)
   })
 })
