@@ -322,6 +322,12 @@ describe('toggleBin', () => {
   it('switches to a different bin', () => {
     expect(toggleBin({ x0: 0, x1: 1, closed: false }, bins, 1)).toEqual({ x0: 1, x1: 2, closed: true })
   })
+
+  it('clears the choice when any overlapping bar is clicked, after the edges have moved', () => {
+    const moved = { x0: 0.9, x1: 1.4, closed: false }
+    expect(toggleBin(moved, bins, 0)).toBeNull()
+    expect(toggleBin(moved, bins, 1)).toBeNull()
+  })
 })
 
 describe('binOverlaps', () => {
@@ -333,7 +339,14 @@ describe('binOverlaps', () => {
     expect(binOverlaps({ x0: 0, x1: 1 }, null)).toBe(false)
   })
 
-  it('is true for the zero-width bin of a histogram whose values are all equal', () => {
-    expect(binOverlaps({ x0: 5, x1: 5 }, { x0: 5, x1: 5, closed: true })).toBe(true)
+  it('counts a bar starting on the top edge of a closed choice', () => {
+    expect(binOverlaps({ x0: 2, x1: 3 }, { x0: 1, x1: 2, closed: true })).toBe(true)
+  })
+
+  it('lights bars for a zero-width closed choice from an all-equal histogram', () => {
+    const chosen = { x0: 5, x1: 5, closed: true }
+    expect(binOverlaps({ x0: 5, x1: 5 }, chosen)).toBe(true)
+    expect(binOverlaps({ x0: 5, x1: 6.5 }, chosen)).toBe(true)
+    expect(binOverlaps({ x0: 3.5, x1: 5 }, chosen)).toBe(false)
   })
 })

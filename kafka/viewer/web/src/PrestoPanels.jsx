@@ -32,7 +32,7 @@ function Histogram({ bins, title, xName, logY, chosen, onChoose }) {
         type: 'bar', barCategoryGap: 0,
         data: bins.map(b => ({
           value: logY && b.count === 0 ? null : b.count,
-          // bars overlapping the chosen range are highlighted
+          // bars overlapping the chosen range are highlighted; matches --highlight in styles.css
           itemStyle: binOverlaps(b, chosen) ? { color: '#ff5a5f' } : undefined,
         })),
       }],
@@ -45,7 +45,7 @@ function SnrDm({ points, candidates, onSelect }) {
   const [el, chart] = useEcharts()
   // the candidate is looked up at click time, so no lookup table is rebuilt on every batch
   const latest = useRef(candidates)
-  latest.current = candidates
+  useEffect(() => { latest.current = candidates })
   useEffect(() => {
     chart.current.off('click')
     chart.current.on('click', 'series', p => {
@@ -83,9 +83,9 @@ export default function PrestoPanels({ candidates, view, onView, onSelect }) {
     <div className="panels">
       {/* choosing a bin goes back to the table's first page */}
       <Histogram bins={snrBins} title="Number against S/N" xName="S/N" logY
-        chosen={view.snrBin} onChoose={snrBin => onView({ ...view, snrBin, page: 0 })} />
+        chosen={view.snrBin} onChoose={snrBin => onView(v => ({ ...v, snrBin, page: 0 }))} />
       <Histogram bins={dmBins} title="Number against DM" xName="DM"
-        chosen={view.dmBin} onChoose={dmBin => onView({ ...view, dmBin, page: 0 })} />
+        chosen={view.dmBin} onChoose={dmBin => onView(v => ({ ...v, dmBin, page: 0 }))} />
       <SnrDm points={points} candidates={candidates} onSelect={onSelect} />
     </div>
   )

@@ -9,7 +9,10 @@ export default function LiveTab({ state, view, onView, onClear, onSelect }) {
   // the same filtered list feeds the plot and the table
   const shown = useMemo(() => filterBySnr(state.candidates, view.minSnr), [state.candidates, view.minSnr])
   // the bins narrow the plot and the table; the panels keep showing everything above Minimum S/N
-  const binned = useMemo(() => filterByBins(shown, view), [shown, view.snrBin, view.dmBin])
+  const binned = useMemo(
+    () => filterByBins(shown, { snrBin: view.snrBin, dmBin: view.dmBin }),
+    [shown, view.snrBin, view.dmBin],
+  )
   const table = useMemo(() => tableView(binned, view), [binned, view])
   const filtered = view.minSnr > 0 || Boolean(view.snrBin) || Boolean(view.dmBin)
 
@@ -32,10 +35,18 @@ export default function LiveTab({ state, view, onView, onClear, onSelect }) {
             onChange={e => onView({ ...view, minSnr: Math.max(0, Number(e.target.value) || 0), page: 0 })}
           />
         </label>
-        {view.snrBin && <span className="chip">S/N {view.snrBin.x0.toFixed(1)} to {view.snrBin.x1.toFixed(1)}</span>}
-        {view.dmBin && <span className="chip">DM {view.dmBin.x0.toFixed(1)} to {view.dmBin.x1.toFixed(1)}</span>}
+        {view.snrBin && (
+          <button className="chip" aria-label="Remove S/N filter" onClick={() => onView(v => ({ ...v, snrBin: null, page: 0 }))}>
+            S/N {view.snrBin.x0.toFixed(1)} to {view.snrBin.x1.toFixed(1)} ×
+          </button>
+        )}
+        {view.dmBin && (
+          <button className="chip" aria-label="Remove DM filter" onClick={() => onView(v => ({ ...v, dmBin: null, page: 0 }))}>
+            DM {view.dmBin.x0.toFixed(1)} to {view.dmBin.x1.toFixed(1)} ×
+          </button>
+        )}
         {filtered && <span className="muted">showing {binned.length} of {state.candidates.length}</span>}
-        <button onClick={() => onView({ ...view, minSnr: 0, snrBin: null, dmBin: null, page: 0 })} disabled={!filtered}>
+        <button onClick={() => onView(v => ({ ...v, minSnr: 0, snrBin: null, dmBin: null, page: 0 }))} disabled={!filtered}>
           Reset filters
         </button>
       </div>

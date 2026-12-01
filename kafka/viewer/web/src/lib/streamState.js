@@ -216,16 +216,21 @@ export function filterByBins(candidates, { snrBin, dmBin }) {
 }
 
 // The new choice after clicking bar `index`: that bar's range (its top edge included if it
-// is the last bar), or null if the same range was already chosen.
+// is the last bar), or null if the bar overlaps the current choice. Bin edges move as
+// candidates arrive, so clicking a highlighted bar clears the choice even when its range no
+// longer matches exactly.
 export function toggleBin(current, bins, index) {
   const b = bins[index]
-  if (current && current.x0 === b.x0 && current.x1 === b.x1) return null
+  if (binOverlaps(b, current)) return null
   return { x0: b.x0, x1: b.x1, closed: index === bins.length - 1 }
 }
 
-// Whether a bar overlaps the chosen range, for highlighting it. An exact match also counts,
-// so the single zero-width bar of an all-equal histogram still lights up.
+// Whether a bar overlaps the chosen range, for highlighting it. A closed choice includes its
+// top edge, so a bar starting there overlaps. A bar starting where the choice starts always
+// overlaps, which covers the zero-width bar of an all-equal histogram.
 export function binOverlaps(bar, chosen) {
   if (!chosen) return false
-  return (bar.x0 < chosen.x1 && bar.x1 > chosen.x0) || (bar.x0 === chosen.x0 && bar.x1 === chosen.x1)
+  const belowTop = bar.x0 < chosen.x1 || (chosen.closed && bar.x0 === chosen.x1)
+  const aboveBottom = bar.x1 > chosen.x0 || bar.x0 === chosen.x0
+  return belowTop && aboveBottom
 }

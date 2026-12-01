@@ -7,6 +7,7 @@
   --warn: #b3261e;
   --ok: #1f7a3a;
   --row-hover: #f1f4f9;
+  --highlight: #ff5a5f;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -19,6 +20,7 @@
     --warn: #ff8a80;
     --ok: #7ad88f;
     --row-hover: #1f2328;
+    --highlight: #ff5a5f;
   }
 }
 * { box-sizing: border-box; }
@@ -74,5 +76,5 @@ dd { margin: 0; word-break: break-all; }
 .event-curve-plot { width: 100%; min-width: 0; height: 260px; }
 .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 8px; }
 .filter-bar .filter { margin: 0; }
-.chip { border: 1px solid var(--accent); color: var(--accent); border-radius: 10px; padding: 1px 8px;
-  font-variant-numeric: tabular-nums; }
+.chip { border: 1px solid var(--highlight); color: var(--highlight); background: none; cursor: pointer;
+  font: inherit; border-radius: 10px; padding: 1px 8px; font-variant-numeric: tabular-nums; }

@@ -15,6 +15,12 @@ export default function App() {
     setTab('candidate')
   }, [])
 
+  // Clear also drops the chosen bins, which no longer mean anything; Minimum S/N stays
+  const clear = () => {
+    dispatch({ type: 'clear' })
+    setView(v => ({ ...v, snrBin: null, dmBin: null, page: 0 }))
+  }
+
   return (
     <div className="app">
       <header className="topbar">
@@ -33,7 +39,7 @@ export default function App() {
         </nav>
       </header>
       {tab === 'live'
-        ? <LiveTab state={state} view={view} onView={setView} onClear={() => dispatch({ type: 'clear' })} onSelect={select} />
+        ? <LiveTab state={state} view={view} onView={setView} onClear={clear} onSelect={select} />
         : <CandidateTab candidate={selected} candidates={state.candidates} onSelect={select} />}
     </div>
   )
