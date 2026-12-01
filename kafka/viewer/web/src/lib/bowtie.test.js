@@ -15,7 +15,7 @@ describe('delaySamples', () => {
   })
 
   it('follows the cold plasma law relative to the top of the band', () => {
-    // 4.148808 * 2 * (1/0.9^2 - 1/1.2^2) = 4.48 ms, so 4 samples at 1 ms
+    // 4.1493775933609 * 2 * (1/0.9^2 - 1/1.2^2) = 4.48 ms, so 4 samples at 1 ms
     expect(Array.from(delaySamples(channelFrequencies(two), 2, two.tsamp))).toEqual([0, 4])
   })
 
@@ -35,9 +35,50 @@ describe('trialDms', () => {
     expect(trialDms(0, 3)).toEqual([50, 25, 0])
     expect(trialDms('x', 3)).toEqual([50, 25, 0])
   })
+
+  it('puts the candidate DM exactly on the middle row by default', () => {
+    const dms = trialDms(100)
+    expect(dms).toHaveLength(129)
+    expect(dms[64]).toBe(100)
+  })
 })
 
 describe('bowtie', () => {
+  const one = { nchans: 1, fch1: 1200, foff: -1, tsamp: 0.001, nbits: 32 }
+
+  it('normalises by the true median and MAD, averaging the middle pair for even counts', () => {
+    // median 2.5, absolute deviations 1.5, 0.5, 0.5, 7.5 so MAD 1
+    const g = bowtie(Float32Array.from([1, 2, 3, 10]), one, 4, [0])
+    const sigma = 1.4826
+    Array.from(g.values).forEach((v, t) => expect(v).toBeCloseTo(([1, 2, 3, 10][t] - 2.5) / sigma, 5))
+  })
+
+  it('matches a sort-based median and MAD on tied data of odd and even length', () => {
+    const sortedMedian = a => {
+      const b = Float64Array.from(a).sort()
+      const m = b.length >> 1
+      return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2
+    }
+    for (const n of [7, 8, 31, 64]) {
+      const x = Float32Array.from({ length: n }, (_, i) => (i * 37) % 11) // many ties
+      const med = sortedMedian(x)
+      const mad = sortedMedian(Array.from(x, v => Math.abs(v - med)))
+      const g = bowtie(x, one, n, [0])
+      Array.from(g.values).forEach((v, t) => expect(v).toBeCloseTo((x[t] - med) / (1.4826 * mad), 4))
+    }
+  })
+
+  it('gives the same output when a channel is scaled by 10', () => {
+    const nsamples = 16
+    const plain = new Float32Array(2 * nsamples)
+    for (let i = 0; i < plain.length; i++) plain[i] = Math.sin(i * 1.7) * 3 + (i % 5)
+    const scaled = plain.map((v, i) => (i % 2 === 1 ? v * 10 : v))
+    const a = bowtie(plain, two, nsamples, [0, 2])
+    const b = bowtie(scaled, two, nsamples, [0, 2])
+    Array.from(a.values).forEach((v, i) => expect(b.values[i]).toBeCloseTo(v, 4))
+    expect(Array.from(b.coverage)).toEqual(Array.from(a.coverage))
+  })
+
   it('records the fraction of channels inside the payload', () => {
     const samples = new Float32Array(2 * 10)
     const g = bowtie(samples, two, 10, [2])

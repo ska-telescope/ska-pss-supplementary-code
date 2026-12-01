@@ -6,6 +6,31 @@ async function fetchOr(url, message, read) {
   return read(r)
 }
 
+// Shared between every view, so switching between the Candidate and Bow tie tabs neither
+// refetches nor loses a payload the server has since evicted. The header is fetched once
+// per page load (a failure is forgotten so the next view retries); payloads keep the most
+// recent few, oldest dropped first.
+const MAX_PAYLOADS = 8
+let headerPromise = null
+const payloads = new Map()
+
+function loadHeader() {
+  if (!headerPromise) {
+    headerPromise = fetchOr('/api/filterbank',
+      'Start the viewer with --filterbank <the input .fil file> to see waterfalls and bow ties.',
+      r => r.json())
+    headerPromise.catch(() => { headerPromise = null })
+  }
+  return headerPromise
+}
+
+// Map keeps insertion order, so re-inserting marks a payload as the most recently used
+function remember(id, buffer) {
+  payloads.delete(id)
+  payloads.set(id, buffer)
+  while (payloads.size > MAX_PAYLOADS) payloads.delete(payloads.keys().next().value)
+}
+
 // The filterbank header and the candidate's payload, for the waterfall and the bow tie.
 // error explains what is missing in words a user can act on.
 export function useCandidateData(candidate) {
@@ -15,23 +40,35 @@ export function useCandidateData(candidate) {
   const [payloadError, setPayloadError] = useState(null)
 
   useEffect(() => {
-    fetchOr('/api/filterbank',
-      'Start the viewer with --filterbank <the input .fil file> to see waterfalls and bow ties.',
-      r => r.json())
-      .then(setHeader, e => setHeaderError(e.message))
+    // responses arriving after unmount are ignored
+    let live = true
+    loadHeader().then(h => { if (live) setHeader(h) }, e => { if (live) setHeaderError(e.message) })
+    return () => { live = false }
   }, [])
 
   useEffect(() => {
+    let live = true
     setPayload(null)
     setPayloadError(null)
     if (candidate.payload_mode !== 'inline') {
       setPayloadError('This candidate\'s payload is not inline (claim check), so there is nothing to draw.')
       return
     }
-    fetchOr(`/api/candidates/${encodeURIComponent(candidate.message_id)}/payload`,
+    const id = candidate.message_id
+    const cached = payloads.get(id)
+    if (cached) {
+      remember(id, cached)
+      setPayload(cached)
+      return
+    }
+    fetchOr(`/api/candidates/${encodeURIComponent(id)}/payload`,
       'Payload no longer held: the viewer keeps only the most recent candidates\' payloads.',
       r => r.arrayBuffer())
-      .then(setPayload, e => setPayloadError(e.message))
+      .then(buffer => {
+        remember(id, buffer)
+        if (live) setPayload(buffer)
+      }, e => { if (live) setPayloadError(e.message) })
+    return () => { live = false }
   }, [candidate.message_id, candidate.payload_mode])
 
   return { header, payload, error: headerError || payloadError }

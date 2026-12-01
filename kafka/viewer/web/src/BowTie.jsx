@@ -12,17 +12,24 @@ export default function BowTie({ candidate }) {
   const [drawError, setDrawError] = useState(null)
   const canvas = useRef(null)
 
-  // dedispersion is the expensive step (trial DMs x samples x channels), so changing the
-  // binning reuses it rather than dedispersing again
-  const full = useMemo(() => {
-    if (!header || !payload) return null
-    try {
-      const nsamples = sampleCount(payload.byteLength, header)
-      const samples = readSamples(payload, header)
-      return { grid: bowtie(samples, header, nsamples, trialDms(candidate.dm)) }
-    } catch (e) {
-      return { error: e.message }
-    }
+  const [full, setFull] = useState(null)
+
+  // Dedispersion is the expensive step (trial DMs x samples x channels). It runs in a
+  // timeout rather than during render so the loading text paints first, and changing the
+  // binning reuses its result rather than dedispersing again.
+  useEffect(() => {
+    setFull(null)
+    if (!header || !payload) return
+    const timer = setTimeout(() => {
+      try {
+        const nsamples = sampleCount(payload.byteLength, header)
+        const samples = readSamples(payload, header)
+        setFull({ grid: bowtie(samples, header, nsamples, trialDms(candidate.dm)) })
+      } catch (e) {
+        setFull({ error: e.message })
+      }
+    }, 0)
+    return () => clearTimeout(timer)
   }, [header, payload, candidate.dm])
 
   const image = useMemo(() => {
@@ -53,16 +60,22 @@ export default function BowTie({ candidate }) {
   const dmTop = grid.dms[0]
   const colMs = binning * header.tsamp * 1000
   const durationMs = grid.cols * colMs
-  // the candidate's own DM as a dashed line; trialDms puts it on the middle row
-  const markerTop = typeof candidate.dm === 'number' && dmTop > 0 ? ((dmTop - candidate.dm) / dmTop) * 100 : null
+  // the candidate's own DM as a dashed line through the centre of its row (the middle row,
+  // as trialDms places it); rows run linearly from dmTop down to 0
+  let markerTop = null
+  if (typeof candidate.dm === 'number' && dmTop > 0) {
+    const row = ((dmTop - candidate.dm) / dmTop) * (grid.rows - 1)
+    markerTop = Math.min(100, Math.max(0, ((row + 0.5) / grid.rows) * 100))
+  }
 
   const onMove = e => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const col = Math.floor(((e.clientX - r.left) / r.width) * grid.cols)
-    const row = Math.floor(((e.clientY - r.top) / r.height) * grid.rows)
+    // offsetX/Y and clientWidth/Height are both inside the border, so it does not skew them
+    const { offsetX, offsetY } = e.nativeEvent
+    const col = Math.floor((offsetX / e.currentTarget.clientWidth) * grid.cols)
+    const row = Math.floor((offsetY / e.currentTarget.clientHeight) * grid.rows)
     if (col < 0 || col >= grid.cols || row < 0 || row >= grid.rows) return setHover(null)
     const i = row * grid.cols + col
-    setHover({ dm: grid.dms[row], tMs: col * colMs, value: grid.values[i], coverage: grid.coverage[i] })
+    setHover({ dm: grid.dms[row], tMs: (col + 0.5) * colMs, value: grid.values[i], coverage: grid.coverage[i] })
   }
 
   return (
@@ -91,9 +104,10 @@ export default function BowTie({ candidate }) {
       </div>
       <p className="hint">
         {hover
-          ? `DM ${hover.dm.toFixed(1)}, t ${hover.tMs.toFixed(0)} ms, value ${hover.value.toFixed(1)}, ` +
+          ? `DM ${hover.dm.toFixed(1)}, t ${hover.tMs.toFixed(1)} ms, S/N ${hover.value.toFixed(1)}, ` +
             `${(hover.coverage * 100).toFixed(0)}% of channels`
-          : 'Grey: only part of the band is inside the payload at that DM and time, so the sum is partial. ' +
+          : 'Grey: the payload is shorter than the dispersion sweep at that DM and time, so only part of ' +
+            'the band is summed. ' +
             'Dashed line: the candidate\'s DM.'}
       </p>
     </div>
