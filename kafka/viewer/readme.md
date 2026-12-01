@@ -4,14 +4,30 @@ A small web app that shows PSS single pulse candidates as they arrive on a
 Kafka topic. It is a development and demo aid for checking what cheetah
 streams, not an SDP component.
 
-- **Live tab:** counts, a DM against time plot (colour and size by S/N) and a
-  table of every candidate held, 200 per page. Click a column heading to sort
-  by it (again to reverse); sorting by S/N puts the real pulses at the top. A
-  minimum S/N box filters both the plot and the table. Click a point or a row
-  to open it.
+- **Live tab:**
+  - counts;
+  - three summary panels as in PRESTO's single pulse search plots: number
+    against S/N, number against DM, and S/N against DM;
+  - a DM against time plot (colour and size by S/N);
+  - candidate MJD against the time cheetah sent each message, which shows
+    whether candidates are streamed in order and how they are batched;
+  - a table of every candidate held, 200 per page. Click a column heading to
+    sort by it (again to reverse); sorting by S/N puts the real pulses at the
+    top.
+
+  The minimum S/N box filters everything. Clicking a bar in either histogram
+  narrows the plots and the table to that bin (the histograms keep showing
+  everything, with the chosen bin in red); an S/N bin and a DM bin combine.
+  Click the red bar or its chip to drop that bin, or **Reset filters** to
+  clear them all. Click a point in any scatter plot, or a row, to open it.
 - **Candidate tab:** the candidate's envelope and SPCCL fields, its Kafka key,
-  partition and offset, and a waterfall of the
-  candidate's payload (frequency against time).
+  partition and offset, a waterfall of the candidate's payload (frequency
+  against time), and S/N against DM for every candidate within a time window
+  of it (highest S/N at each DM). A real dispersed pulse peaks at its DM; RFI
+  peaks at DM 0.
+- **Bow tie tab:** the payload dedispersed over trial DMs from 0 to twice the
+  candidate's DM, as a DM against time image centred on the pulse. A real
+  pulse shows as a bow tie crossing at its DM.
 
 Every message is checked with `pss_sdp_consumer.contract`, the same code as
 the real consumer. Messages that fail are counted as invalid and the last
@@ -59,7 +75,10 @@ is the same folder as in that guide. Run everything from the repo root.
 4. Find the injected pulses: click the **S/N** heading, or set **Minimum S/N**
    to about 100. The bright points at DM 100 are the pulses. Click one to open
    it; at 16 channels per row the waterfall shows a clear curved sweep,
-   earliest at the top (1200 MHz).
+   earliest at the top (1200 MHz). Below it, the S/N against DM curve peaks at
+   DM 100, and the **Bow tie** tab shows the pulse dedispersed into an X
+   crossing at DM 100. On the Live tab, the number against DM and S/N against
+   DM panels spike at DM 99 to 101.
 
 5. When you are done, take everything down, including the broker's volume:
 
@@ -131,6 +150,30 @@ float32 samples and dedispersed data.
 
 Single pixels are mostly noise, so the "channels per row" control averages
 adjacent channels; 16 is a good start for 1024 channels.
+
+## About the bow tie
+
+The bow tie is computed in the browser from the same payload and
+`--filterbank` header as the waterfall. Each channel has its median removed
+and is divided by its spread (MAD), then for every trial DM the channels are
+summed at their dispersion delays (relative to the top of the band, using
+cheetah's dispersion constant) and divided by the square root of the number
+of channels used, so values read as approximate S/N.
+
+Cheetah's payload runs from `ms_before` before the candidate to `ms_after`
+after the end of its dispersion sweep (by default 50 ms and 100 ms), so at
+the candidate's own DM the whole band is inside it. Trial DMs above the
+candidate's have a longer sweep than the payload, and times near the edges
+reach before its start or past its end. Channels that fall outside the
+payload are left out and those pixels are shaded grey; hovering shows the
+percentage of channels used. Areas with no channels at all are plain grey.
+
+The image is centred on the brightest pixel in the row nearest the
+candidate's DM, so a strong RFI spike in that row could pull the centre off.
+Higher trial DMs place the pulse earlier, so the upper wing of the bow tie is
+to the left of the pulse and the lower wing to the right. Times are relative
+to the pulse's arrival at the top of the band. The "time samples per column"
+control averages adjacent samples, which helps with wide pulses.
 
 ## Front end development
 
