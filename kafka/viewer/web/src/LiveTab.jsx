@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import CandidateTable from './CandidateTable.jsx'
 import DmTimePlot from './DmTimePlot.jsx'
+import PrestoPanels from './PrestoPanels.jsx'
 import StatusBar from './StatusBar.jsx'
 import { filterBySnr, tableView } from './lib/streamState.js'
 
@@ -28,6 +29,7 @@ export default function LiveTab({ state, view, onView, onClear, onSelect }) {
         />
         {view.minSnr > 0 && <span className="muted"> showing {shown.length} of {state.candidates.length}</span>}
       </label>
+      <PrestoPanels candidates={shown} minSnr={view.minSnr} />
       <DmTimePlot candidates={shown} onSelect={onSelect} />
       <p className="hint">Click a point or a row to open the candidate. Click a column heading to sort.</p>
       <div className="table-wrap">

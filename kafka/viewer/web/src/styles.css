@@ -66,3 +66,6 @@ dd { margin: 0; word-break: break-all; }
 .waterfall canvas { flex: 1; width: 100%; height: 420px; image-rendering: pixelated; border: 1px solid var(--line); }
 .time-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px;
   margin-left: 88px; margin-top: 4px; }
+.panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 8px; }
+@media (max-width: 800px) { .panels { grid-template-columns: 1fr; } }
+.panel { width: 100%; height: 160px; }
