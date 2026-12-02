@@ -82,6 +82,20 @@ is the same folder as in that guide. Run everything from the repo root.
    crossing at DM 100. On the Live tab, the number against DM and S/N against
    DM panels spike at DM 99 to 101.
 
+   Running cheetah again sends the same candidates, because it searches the
+   same `dm100.fil`. For a fresh run, `kafka/tools/stream_new_run.sh`
+   regenerates the filterbank, empties the topic, restarts the viewer and runs
+   cheetah again:
+
+   ```bash
+   kafka/tools/stream_new_run.sh                  # new noise, pulse at DM 100
+   kafka/tools/stream_new_run.sh --dm 60 --samples 2048
+   kafka/tools/stream_new_run.sh --help           # all options
+   ```
+
+   Set `BUILD` if your cheetah build is not in `$WORK/build`. Only one run at
+   a time: two runs share `$WORK/data` and the topic.
+
 5. When you are done, take everything down, including the broker's volume:
 
    ```bash
