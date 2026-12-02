@@ -78,5 +78,5 @@ if grep -qE 'error|%[0-9]' "$RUN/run.log"; then
 fi
 docker exec pss-kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic "$TOPIC"
 echo "== top candidates (MJD, DM, width ms, S/N):"
-tail -qn +2 "$(ls -t "$RUN"/out/*.spccl | head -1)" | sort -k4 -g -r | head -3
+tail -qn +2 "$(ls -t "$RUN"/out/*.spccl | head -1)" | sort -k4 -g -r | head -3 || true  # head closing early trips pipefail
 echo "done: open http://localhost:8000"
