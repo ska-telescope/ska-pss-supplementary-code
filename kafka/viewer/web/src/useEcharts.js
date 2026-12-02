@@ -18,3 +18,19 @@ export function useEcharts() {
   }, [])
   return [el, chart]
 }
+
+// Opens a candidate when a scatter point is clicked. Points carry the message_id at
+// value[3]; the candidate is looked up at click time in the latest list, so no lookup table
+// is rebuilt on every batch. Call it after useEcharts.
+export function useSelectOnClick(chart, candidates, onSelect) {
+  const latest = useRef(candidates)
+  useEffect(() => { latest.current = candidates })
+  useEffect(() => {
+    chart.current.off('click')
+    // only clicks on the points, not on the axes or a colour scale
+    chart.current.on('click', 'series', p => {
+      const c = latest.current.find(x => x.message_id === p.value[3])
+      if (c) onSelect(c)
+    })
+  }, [chart, onSelect])
+}

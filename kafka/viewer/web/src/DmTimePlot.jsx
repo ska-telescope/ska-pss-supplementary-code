@@ -1,20 +1,11 @@
 import { useEffect, useMemo } from 'react'
 import { SNR_SCALE_MAX, SNR_SCALE_MIN, VIRIDIS, plotPoints } from './lib/streamState.js'
-import { useEcharts } from './useEcharts.js'
+import { useEcharts, useSelectOnClick } from './useEcharts.js'
 
 export default function DmTimePlot({ candidates, onSelect }) {
   const [el, chart] = useEcharts()
   const points = useMemo(() => plotPoints(candidates), [candidates])
-  const byId = useMemo(() => new Map(candidates.map(c => [c.message_id, c])), [candidates])
-
-  useEffect(() => {
-    chart.current.off('click')
-    // only clicks on the scatter points, not on the axes or the S/N scale
-    chart.current.on('click', 'series', p => {
-      const c = byId.get(p.value[3]) // value[3] is the message_id
-      if (c) onSelect(c)
-    })
-  }, [byId, onSelect])
+  useSelectOnClick(chart, candidates, onSelect)
 
   useEffect(() => {
     chart.current.setOption({
@@ -25,7 +16,7 @@ export default function DmTimePlot({ candidates, onSelect }) {
       yAxis: { type: 'value', name: 'DM (pc cm⁻³)', nameLocation: 'middle', nameGap: 50 },
       tooltip: {
         // the formatter's output is HTML, so only numbers go in it, never server strings
-        formatter: p => `DM ${p.value[1]}<br>S/N ${p.value[2].toFixed(1)}<br>t ${p.value[0].toFixed(3)} s`,
+        formatter: p => `DM ${p.value[1].toFixed(1)}<br>S/N ${p.value[2].toFixed(1)}<br>t ${p.value[0].toFixed(3)} s`,
       },
       visualMap: {
         // colour and size follow log S/N (value[4]); the labels show plain S/N

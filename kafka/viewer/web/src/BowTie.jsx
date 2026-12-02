@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { binColumns, bowtie, centreWindow, shadePartial, trialDms } from './lib/bowtie.js'
+import { isNumber } from './lib/streamState.js'
 import { readSamples, sampleCount, toRgba } from './lib/waterfall.js'
 import { useCandidateData } from './useCandidateData.js'
 
@@ -8,7 +9,7 @@ const BINNING = [1, 2, 4, 8, 16]
 // The row to centre the image on: the trial DM closest to the candidate's, or the middle
 // row when the candidate has no numeric DM.
 function candidateRow(dms, dm) {
-  if (typeof dm !== 'number') return Math.floor(dms.length / 2)
+  if (!isNumber(dm)) return Math.floor(dms.length / 2)
   let best = 0
   dms.forEach((v, i) => { if (Math.abs(v - dm) < Math.abs(dms[best] - dm)) best = i })
   return best
@@ -78,10 +79,10 @@ export default function BowTie({ candidate }) {
   const tsampMs = header.tsamp * 1000
   const firstMs = grid.tMin * tsampMs
   const lastMs = (grid.tMin + grid.cols * binning - 1) * tsampMs
-  // the candidate's own DM as a dashed line through the centre of its row (the middle row,
-  // as trialDms places it); rows run linearly from dmTop down to 0
+  // the candidate's own DM as a dashed line through the centre of its row; rows run
+  // linearly from dmTop down to 0
   let markerTop = null
-  if (typeof candidate.dm === 'number' && dmTop > 0) {
+  if (isNumber(candidate.dm) && dmTop > 0) {
     const row = ((dmTop - candidate.dm) / dmTop) * (grid.rows - 1)
     markerTop = Math.min(100, Math.max(0, ((row + 0.5) / grid.rows) * 100))
   }

@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { eventCurve } from './lib/streamState.js'
+import { HIGHLIGHT, eventCurve, isNumber } from './lib/streamState.js'
 import { useEcharts } from './useEcharts.js'
-
-const isNumber = x => typeof x === 'number' && Number.isFinite(x)
 
 export default function EventCurve({ candidate, candidates, onSelect }) {
   const [el, chart] = useEcharts()
@@ -47,12 +45,12 @@ export default function EventCurve({ candidate, candidates, onSelect }) {
           if (p.seriesIndex !== 0) return 'selected candidate'
           const pt = curve.points[p.dataIndex]
           const width = pt.width == null ? 'unknown' : `${pt.width} ms`
-          return `DM ${pt.dm.toFixed(2)}<br>S/N ${pt.snr.toFixed(1)}<br>width ${width}<br>${pt.merged} merged`
+          return `DM ${pt.dm.toFixed(1)}<br>S/N ${pt.snr.toFixed(1)}<br>width ${width}<br>${pt.merged} merged`
         },
       },
       series: [
         { type: 'line', symbolSize: 5, data: curve.points.map(p => [p.dm, p.snr]) },
-        { type: 'scatter', symbolSize: 12, itemStyle: { color: '#ff5a5f' }, data: selectedPoint, z: 3 },
+        { type: 'scatter', symbolSize: 12, itemStyle: { color: HIGHLIGHT }, data: selectedPoint, z: 3 },
       ],
     })
   }, [curve, extent, candidate])
@@ -67,7 +65,7 @@ export default function EventCurve({ candidate, candidates, onSelect }) {
         />{' '}
         ms <span className="muted">{curve.count} candidates in window</span>
       </label>
-      <div ref={el} className="event-curve-plot" />
+      <div ref={el} className="plot-short" />
       <p className="hint">Highest S/N at each DM. Click a point to open that candidate.</p>
     </div>
   )

@@ -16,18 +16,20 @@ streams, not an SDP component.
     top.
 
   The minimum S/N box filters everything. Clicking a bar in either histogram
-  narrows the plots and the table to that bin (the histograms keep showing
-  everything, with the chosen bin in red); an S/N bin and a DM bin combine.
+  narrows the DM against time and MJD against send time plots and the table to
+  that bin (the three summary panels keep showing everything, with the chosen
+  bin in red); an S/N bin and a DM bin combine.
   Click the red bar or its chip to drop that bin, or **Reset filters** to
   clear them all. Click a point in any scatter plot, or a row, to open it.
 - **Candidate tab:** the candidate's envelope and SPCCL fields, its Kafka key,
   partition and offset, a waterfall of the candidate's payload (frequency
   against time), and S/N against DM for every candidate within a time window
   of it (highest S/N at each DM). A real dispersed pulse peaks at its DM; RFI
-  peaks at DM 0.
+  peaks at DM 0. Click a point on that curve to open that candidate.
 - **Bow tie tab:** the payload dedispersed over trial DMs from 0 to twice the
-  candidate's DM, as a DM against time image centred on the pulse. A real
-  pulse shows as a bow tie crossing at its DM.
+  candidate's DM (0 to 50 when its DM is missing or not positive), as a DM
+  against time image centred on the pulse. A real pulse shows as a bow tie
+  crossing at its DM.
 
 Every message is checked with `pss_sdp_consumer.contract`, the same code as
 the real consumer. Messages that fail are counted as invalid and the last
@@ -107,7 +109,7 @@ given to the viewer are inside the container, so the `.fil` file is under
 | `--bootstrap-servers` | `localhost:9092` | Kafka broker |
 | `--topic` | `pss-single-pulse-candidates` | topic to read |
 | `--from-beginning` | off | replay what is already on the topic. Also use it if the topic may not exist yet when the viewer starts; otherwise the first few seconds of candidates are skipped |
-| `--filterbank` | none | the `.fil` file the pipeline read. Without it there are no waterfalls |
+| `--filterbank` | none | the `.fil` file the pipeline read. Without it there are no waterfalls or bow ties |
 | `--host`, `--port` | `127.0.0.1`, `8000` | where to serve the page |
 | `--history` | `20000` | candidates the server keeps for newly opened tabs (the page itself shows at most 20000) |
 | `--payload-cache-mb` | `2048` | memory for payloads (waterfalls). 2 GB holds about 4500 cheetah payloads, a whole test run. Once full, the oldest candidates lose their waterfall |

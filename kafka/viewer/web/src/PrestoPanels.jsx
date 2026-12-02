@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { SNR_SCALE_MAX, SNR_SCALE_MIN, VIRIDIS, binOverlaps, dmHistogram, snrDmPoints, snrHistogram, toggleBin } from './lib/streamState.js'
-import { useEcharts } from './useEcharts.js'
+import { useEffect, useMemo } from 'react'
+import { HIGHLIGHT, SNR_SCALE_MAX, SNR_SCALE_MIN, VIRIDIS, binOverlaps, dmHistogram, snrDmPoints, snrHistogram, toggleBin } from './lib/streamState.js'
+import { useEcharts, useSelectOnClick } from './useEcharts.js'
 
 const GRID = { left: 50, right: 12, top: 24, bottom: 36 }
 
@@ -32,8 +32,8 @@ function Histogram({ bins, title, xName, logY, chosen, onChoose }) {
         type: 'bar', barCategoryGap: 0,
         data: bins.map(b => ({
           value: logY && b.count === 0 ? null : b.count,
-          // bars overlapping the chosen range are highlighted; matches --highlight in styles.css
-          itemStyle: binOverlaps(b, chosen) ? { color: '#ff5a5f' } : undefined,
+          // bars overlapping the chosen range are highlighted
+          itemStyle: binOverlaps(b, chosen) ? { color: HIGHLIGHT } : undefined,
         })),
       }],
     })
@@ -43,16 +43,7 @@ function Histogram({ bins, title, xName, logY, chosen, onChoose }) {
 
 function SnrDm({ points, candidates, onSelect }) {
   const [el, chart] = useEcharts()
-  // the candidate is looked up at click time, so no lookup table is rebuilt on every batch
-  const latest = useRef(candidates)
-  useEffect(() => { latest.current = candidates })
-  useEffect(() => {
-    chart.current.off('click')
-    chart.current.on('click', 'series', p => {
-      const c = latest.current.find(x => x.message_id === p.value[3]) // value[3] is the message_id
-      if (c) onSelect(c)
-    })
-  }, [onSelect])
+  useSelectOnClick(chart, candidates, onSelect)
   useEffect(() => {
     chart.current.setOption({
       animation: false,
@@ -61,9 +52,9 @@ function SnrDm({ points, candidates, onSelect }) {
       grid: GRID,
       xAxis: { type: 'value', name: 'DM', nameLocation: 'middle', nameGap: 22, scale: true },
       yAxis: { type: 'value', name: 'S/N', scale: true },
-      tooltip: { formatter: p => `DM ${p.value[0]}<br>S/N ${p.value[1].toFixed(1)}` },
+      tooltip: { formatter: p => `DM ${p.value[0].toFixed(1)}<br>S/N ${p.value[1].toFixed(1)}` },
       visualMap: {
-        show: false, type: 'continuous', dimension: 2,
+        show: false, type: 'continuous', dimension: 4,
         min: Math.log10(SNR_SCALE_MIN), max: Math.log10(SNR_SCALE_MAX),
         inRange: { color: VIRIDIS },
       },

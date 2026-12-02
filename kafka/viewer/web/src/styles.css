@@ -20,7 +20,6 @@
     --warn: #ff8a80;
     --ok: #7ad88f;
     --row-hover: #1f2328;
-    --highlight: #ff5a5f;
   }
 }
 * { box-sizing: border-box; }
@@ -74,7 +73,6 @@ dd { margin: 0; word-break: break-all; }
 .panel { width: 100%; min-width: 0; height: 160px; }
 /* grid items default to min-width: auto, which would stop the chart shrinking with the column */
 .candidate > section { min-width: 0; }
-.event-curve-plot { width: 100%; min-width: 0; height: 260px; }
 .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 8px; }
 .filter-bar .filter { margin: 0; }
 .chip { border: 1px solid var(--highlight); color: var(--highlight); background: none; cursor: pointer;

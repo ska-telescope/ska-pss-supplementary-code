@@ -213,7 +213,7 @@ describe('dmHistogram', () => {
 })
 
 describe('snrDmPoints', () => {
-  it('gives [dm, snr, log10 snr, id] with the brightest last, skipping non-numbers', () => {
+  it('gives [dm, snr, snr, id, log10 snr] with the brightest last, skipping non-numbers', () => {
     const pts = snrDmPoints([
       c(1, { dm: 10, snr: 50 }),
       c(2, { dm: 20, snr: 9 }),
@@ -221,13 +221,13 @@ describe('snrDmPoints', () => {
       c(4, { dm: 30, snr: null }),
     ])
     expect(pts).toEqual([
-      [20, 9, Math.log10(9), 'm2'],
-      [10, 50, Math.log10(50), 'm1'],
+      [20, 9, 9, 'm2', Math.log10(9)],
+      [10, 50, 50, 'm1', Math.log10(50)],
     ])
   })
 
   it('floors the colour value at the scale minimum', () => {
-    expect(snrDmPoints([c(1, { snr: 2 })])[0][2]).toBe(Math.log10(SNR_SCALE_MIN))
+    expect(snrDmPoints([c(1, { snr: 2 })])[0][4]).toBe(Math.log10(SNR_SCALE_MIN))
   })
 })
 

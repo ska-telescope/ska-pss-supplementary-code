@@ -7,9 +7,9 @@ import StatusBar from './StatusBar.jsx'
 import { filterByBins, filterBySnr, tableView } from './lib/streamState.js'
 
 export default function LiveTab({ state, view, onView, onClear, onSelect }) {
-  // the same filtered list feeds the plot and the table
+  // the same filtered list feeds the plots and the table
   const shown = useMemo(() => filterBySnr(state.candidates, view.minSnr), [state.candidates, view.minSnr])
-  // the bins narrow the plot and the table; the panels keep showing everything above Minimum S/N
+  // the bins narrow the plots and the table; the panels keep showing everything above Minimum S/N
   const binned = useMemo(
     () => filterByBins(shown, { snrBin: view.snrBin, dmBin: view.dmBin }),
     [shown, view.snrBin, view.dmBin],
@@ -55,7 +55,7 @@ export default function LiveTab({ state, view, onView, onClear, onSelect }) {
       <DmTimePlot candidates={binned} onSelect={onSelect} />
       <SendTimePlot candidates={binned} onSelect={onSelect} />
       <p className="hint">
-        Click a histogram bar to filter the plot and table to it. Click a point or a row to open the
+        Click a histogram bar to filter the plots and table to it. Click a point or a row to open the
         candidate. Click a column heading to sort.
       </p>
       <div className="table-wrap">

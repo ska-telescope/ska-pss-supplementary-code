@@ -58,7 +58,8 @@ export function streamReducer(state, action) {
   }
 }
 
-const isNumber = x => typeof x === 'number' && Number.isFinite(x)
+// a real number: not a string, null, NaN or an infinity
+export const isNumber = x => typeof x === 'number' && Number.isFinite(x)
 
 // Candidates with a numeric S/N at or above minSnr; everything when minSnr is 0.
 export function filterBySnr(candidates, minSnr) {
@@ -101,6 +102,12 @@ export const SNR_SCALE_MAX = 300
 
 // viridis without its darkest stop, so faint candidates still show on a dark background
 export const VIRIDIS = ['#3b528b', '#21918c', '#5ec962', '#fde725']
+
+// a chosen histogram bin or the selected candidate; matches --highlight in styles.css
+export const HIGHLIGHT = '#ff5a5f'
+
+// The scatter plots share one point layout, [x, y, snr, message_id, log10 snr], so the
+// click hook finds the message_id at value[3] and the colour scale reads value[4].
 
 // [seconds since the earliest candidate, dm, snr, message_id, log10 snr for the colour scale]
 // for each plottable candidate. Only real numbers get through: the plot's tooltip is HTML,
@@ -169,13 +176,13 @@ export function dmHistogram(candidates, maxBins = 200) {
   return histogram(dms, lo, lo + nbins * width, nbins)
 }
 
-// [dm, snr, log10 snr for the colour scale, message_id] for the S/N against DM panel,
-// faintest first so the brightest are drawn on top.
+// [dm, snr, snr, message_id, log10 snr for the colour scale] for the S/N against DM panel
+// (the shared scatter layout), faintest first so the brightest are drawn on top.
 export function snrDmPoints(candidates) {
   return candidates
     .filter(c => isNumber(c.dm) && isNumber(c.snr))
     .sort((a, b) => a.snr - b.snr)
-    .map(c => [c.dm, c.snr, Math.log10(Math.max(c.snr, SNR_SCALE_MIN)), c.message_id])
+    .map(c => [c.dm, c.snr, c.snr, c.message_id, Math.log10(Math.max(c.snr, SNR_SCALE_MIN))])
 }
 
 // The selected candidate's event as one S/N against DM curve: every candidate within
