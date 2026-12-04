@@ -91,6 +91,7 @@ is the same folder as in that guide. Run everything from the repo root.
    ```bash
    kafka/tools/stream_new_run.sh                  # new noise, pulse at DM 100
    kafka/tools/stream_new_run.sh --dm 60 --samples 2048
+   kafka/tools/stream_new_run.sh --delta 8        # faint pulses, S/N about 17
    kafka/tools/stream_new_run.sh --help           # all options
    ```
 
