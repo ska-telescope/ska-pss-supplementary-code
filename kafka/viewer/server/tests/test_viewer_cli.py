@@ -25,7 +25,7 @@ def test_defaults():
     a = cli._parse_args([])
     assert a.bootstrap_servers == "localhost:9092"
     assert a.topic == "pss-single-pulse-candidates"
-    assert a.port == 8000 and a.history == 20_000 and a.payload_cache_mb == 2048
+    assert a.port == 8000 and a.history == 20_000 and a.payload_cache_mb == 256
     assert a.static_dir == cli.DEFAULT_STATIC_DIR
     assert cli.DEFAULT_STATIC_DIR.parts[-3:] == ("viewer", "web", "dist")
 

@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, WebSocket
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
+from .fetch import PayloadFetcher
 from .sigproc import FilterbankHeader
 from .store import CandidateStore
 
@@ -18,7 +19,8 @@ log = logging.getLogger(__name__)
 
 
 def create_app(store: CandidateStore, header: FilterbankHeader | None = None,
-               static_dir: Path | None = None, tick_s: float = 0.2) -> FastAPI:
+               static_dir: Path | None = None, tick_s: float = 0.2,
+               fetcher: PayloadFetcher | None = None) -> FastAPI:
     app = FastAPI(title="PSS candidate viewer")
 
     @app.get("/api/filterbank")
@@ -29,9 +31,20 @@ def create_app(store: CandidateStore, header: FilterbankHeader | None = None,
 
     @app.get("/api/candidates/{message_id}/payload")
     def payload(message_id: str) -> Response:
+        # a plain def, so FastAPI runs it on a worker thread and the Kafka read cannot
+        # block the event loop
         data = store.payload(message_id)
         if data is None:
-            raise HTTPException(404, "payload no longer held")
+            location = store.location(message_id)
+            if location is None or fetcher is None:
+                raise HTTPException(404, "candidate no longer held by the viewer")
+            try:
+                data = fetcher.fetch(message_id, *location)
+            except Exception as e:
+                raise HTTPException(503, f"could not read the payload from Kafka: {e}")
+            if data is None:
+                raise HTTPException(404, "payload no longer on the topic (retention has removed it)")
+            store.cache_payload(message_id, data)
         return Response(content=data, media_type="application/octet-stream")
 
     @app.websocket("/ws")

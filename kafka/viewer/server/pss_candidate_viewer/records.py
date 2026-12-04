@@ -54,5 +54,5 @@ def process_message(store: CandidateStore, key: bytes | None, value: bytes | Non
     except (EnvelopeDecodeError, ContractViolationError) as e:
         store.add_invalid(str(e))
         return
-    inline = envelope["payload_mode"] == "inline"
-    store.add_valid(build_record(envelope, key, partition, offset), payload if inline else None)
+    # the payload is not kept: the viewer fetches it back from Kafka when it is opened
+    store.add_valid(build_record(envelope, key, partition, offset))

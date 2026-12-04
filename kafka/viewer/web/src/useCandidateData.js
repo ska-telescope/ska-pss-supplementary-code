@@ -2,12 +2,16 @@ import { useEffect, useState } from 'react'
 
 async function fetchOr(url, message, read) {
   const r = await fetch(url)
-  if (!r.ok) throw new Error(message)
+  if (!r.ok) {
+    // prefer the server's reason (e.g. retention removed it, or Kafka unreachable)
+    const detail = await r.json().then(b => b.detail, () => null)
+    throw new Error(detail ? `${message}: ${detail}` : message)
+  }
   return read(r)
 }
 
 // Shared between every view, so switching between the Candidate and Bow tie tabs neither
-// refetches nor loses a payload the server has since evicted. The header is fetched once
+// refetches a payload the server reads back from Kafka. The header is fetched once
 // per page load (a failure is forgotten so the next view retries); payloads keep the most
 // recent few, oldest dropped first.
 const MAX_PAYLOADS = 8
@@ -62,7 +66,7 @@ export function useCandidateData(candidate) {
       return
     }
     fetchOr(`/api/candidates/${encodeURIComponent(id)}/payload`,
-      'Payload no longer held: the viewer keeps only the most recent candidates\' payloads.',
+      'Payload not available',
       r => r.arrayBuffer())
       .then(buffer => {
         remember(id, buffer)

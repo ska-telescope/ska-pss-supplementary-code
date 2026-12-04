@@ -9,7 +9,7 @@ from pss_candidate_viewer.store import CandidateStore
 pytestmark = pytest.mark.unit
 
 
-def test_valid_message_becomes_record_and_payload_is_held(make_value):
+def test_valid_message_becomes_record_and_payload_is_not_held(make_value):
     s = CandidateStore()
     process_message(s, b"pss-node-01:1", make_value(payload=b"\x07" * 32), 0, 42)
     records, counters, _ = s.snapshot()
@@ -19,7 +19,9 @@ def test_valid_message_becomes_record_and_payload_is_held(make_value):
     assert (r["partition"], r["offset"]) == (0, 42)
     assert (r["node_id"], r["beam_id"], r["dm"], r["snr"]) == ("pss-node-01", "1", 100.0, 261.7)
     assert r["payload_size_bytes"] == 32
-    assert s.payload(r["message_id"]) == b"\x07" * 32
+    # payloads are fetched back from Kafka when viewed, not kept at ingest
+    assert s.payload(r["message_id"]) is None
+    assert s.location(r["message_id"]) == (0, 42)
 
 
 def test_bad_checksum_is_counted_invalid(make_value):

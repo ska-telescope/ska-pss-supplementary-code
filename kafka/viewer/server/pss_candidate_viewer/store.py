@@ -13,10 +13,12 @@ from typing import Any, Callable
 
 
 class CandidateStore:
-    def __init__(self, history: int = 20_000, payload_cache_bytes: int = 2048 * 1024 * 1024,
+    def __init__(self, history: int = 20_000, payload_cache_bytes: int = 256 * 1024 * 1024,
                  clock: Callable[[], float] = time.monotonic):
         self._lock = threading.Lock()
         self._records: deque[dict[str, Any]] = deque(maxlen=history)
+        # message_id -> (partition, offset) for each held record, to fetch its payload
+        self._locations: dict[str, tuple[int, int]] = {}
         self._payloads: OrderedDict[str, bytes] = OrderedDict()
         self._payload_bytes = 0
         self._payload_cap = payload_cache_bytes
@@ -28,16 +30,28 @@ class CandidateStore:
         self._arrivals: deque[float] = deque()
         self._clock = clock
 
-    def add_valid(self, record: dict[str, Any], payload: bytes | None) -> dict[str, Any]:
+    def add_valid(self, record: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
             self._seq += 1
             stored = dict(record, seq=self._seq)
+            if len(self._records) == self._records.maxlen:
+                # the append below evicts the oldest record, so forget where it lives
+                self._locations.pop(self._records[0]["message_id"], None)
             self._records.append(stored)
+            if stored.get("partition") is not None and stored.get("offset") is not None:
+                self._locations[stored["message_id"]] = (stored["partition"], stored["offset"])
             self._valid += 1
             self._record_arrival_locked()
-            if payload is not None:
-                self._cache_payload(stored["message_id"], payload)
             return stored
+
+    def location(self, message_id: str) -> tuple[int, int] | None:
+        """(partition, offset) of a held record, or None once it has left the history."""
+        with self._lock:
+            return self._locations.get(message_id)
+
+    def cache_payload(self, message_id: str, payload: bytes) -> None:
+        with self._lock:
+            self._cache_payload(message_id, payload)
 
     def add_invalid(self, error: str) -> None:
         with self._lock:
@@ -51,7 +65,10 @@ class CandidateStore:
 
     def payload(self, message_id: str) -> bytes | None:
         with self._lock:
-            return self._payloads.get(message_id)
+            data = self._payloads.get(message_id)
+            if data is not None:
+                self._payloads.move_to_end(message_id)  # least recently used goes first
+            return data
 
     def counters(self) -> dict[str, Any]:
         with self._lock:

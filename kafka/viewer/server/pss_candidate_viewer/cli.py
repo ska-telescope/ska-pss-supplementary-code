@@ -11,6 +11,7 @@ import uvicorn
 
 from .app import create_app
 from .sigproc import read_header
+from .fetch import PayloadFetcher
 from .source import KafkaSource
 from .store import CandidateStore
 
@@ -34,10 +35,11 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--history", type=int, default=20_000,
                    help="number of recent candidates held for new browser tabs")
-    # 2 GB holds about 4500 cheetah payloads (about 457 KB each), a whole test run
-    p.add_argument("--payload-cache-mb", type=int, default=2048,
-                   help="memory for recent payloads; once full, the oldest candidates "
-                        "lose their waterfall")
+    # payloads are read back from Kafka when opened; this only keeps recently opened ones
+    # (256 MB is about 550 cheetah payloads of about 457 KB)
+    p.add_argument("--payload-cache-mb", type=int, default=256,
+                   help="memory for recently opened payloads; others are read back from "
+                        "Kafka when opened")
     p.add_argument("--static-dir", type=Path, default=DEFAULT_STATIC_DIR,
                    help="built front end (npm run build in kafka/viewer/web)")
     # checked here, so a level uvicorn would reject fails before the source starts
@@ -76,11 +78,13 @@ def main(argv: list[str] | None = None) -> int:
     source.start()
     log.info("reading %s from %s; open http://%s:%d", args.topic, args.bootstrap_servers,
              args.host, args.port)
+    fetcher = PayloadFetcher(args.bootstrap_servers, args.topic)
     try:
-        uvicorn.run(create_app(store, header, args.static_dir), host=args.host, port=args.port,
-                    log_level=args.log_level)
+        uvicorn.run(create_app(store, header, args.static_dir, fetcher=fetcher),
+                    host=args.host, port=args.port, log_level=args.log_level)
     finally:
         source.stop()
+        fetcher.close()
     return 0
 
 

@@ -72,7 +72,8 @@ is the same folder as in that guide. Run everything from the repo root.
    ```
 
    Candidates appear over about 20 seconds; the viewer reads the 1.5 GB of
-   payloads more slowly than cheetah writes them.
+   messages more slowly than cheetah writes them. Payloads are not kept: opening a
+   candidate reads its payload back from the topic.
 
 4. Find the injected pulses: click the **S/N** heading, or set **Minimum S/N**
    to about 100. The bright points at DM 100 are the pulses. Click one to open
@@ -126,7 +127,7 @@ given to the viewer are inside the container, so the `.fil` file is under
 | `--filterbank` | none | the `.fil` file the pipeline read. Without it there are no waterfalls or bow ties |
 | `--host`, `--port` | `127.0.0.1`, `8000` | where to serve the page |
 | `--history` | `20000` | candidates the server keeps for newly opened tabs (the page itself shows at most 20000) |
-| `--payload-cache-mb` | `2048` | memory for payloads (waterfalls). 2 GB holds about 4500 cheetah payloads, a whole test run. Once full, the oldest candidates lose their waterfall |
+| `--payload-cache-mb` | `256` | memory for recently opened payloads. The viewer keeps only each candidate's partition and offset and reads the payload back from Kafka when you open it, so every candidate still on the topic has a waterfall. Once the topic's retention removes a message, its candidate says so instead |
 | `--static-dir` | `kafka/viewer/web/dist` | built front end |
 | `--log-level` | `info` | `critical`, `error`, `warning`, `info` or `debug` |
 
