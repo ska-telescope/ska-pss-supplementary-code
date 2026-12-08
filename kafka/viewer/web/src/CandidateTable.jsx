@@ -1,3 +1,5 @@
+import { withUnit } from './lib/units.js'
+
 const fmt = (v, digits) => (v == null ? '' : Number(v).toFixed(digits))
 
 const COLUMNS = [
@@ -6,7 +8,7 @@ const COLUMNS = [
   { key: 'node_id', label: 'node' },
   { key: 'beam_id', label: 'beam' },
   { key: 'dm', label: 'DM', render: c => fmt(c.dm, 1) },
-  { key: 'width', label: 'width (ms)', render: c => fmt(c.width, 1) },
+  { key: 'width', label: 'width', render: c => fmt(c.width, 1) },
   { key: 'snr', label: 'S/N', render: c => fmt(c.snr, 1) },
 ]
 
@@ -21,7 +23,7 @@ export default function CandidateTable({ view, sortKey, sortDir, onSort, onPage,
             {COLUMNS.map(col => (
               <th key={col.key} aria-sort={col.key === sortKey ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                 <button className="sort" onClick={() => onSort(col.key)}>
-                  {col.label}
+                  {withUnit(col.label, col.key)}
                   {col.key === sortKey && <span className="arrow">{sortDir === 'asc' ? ' ▲' : ' ▼'}</span>}
                 </button>
               </th>
